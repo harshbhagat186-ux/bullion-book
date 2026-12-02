@@ -668,16 +668,13 @@ function billHtml(b, paper) {
   if (b.roundOff) h += '<tr><td>Round off</td><td class="r">' + b.roundOff.toFixed(2) + '</td></tr>';
   if (billMixed(b)) { var sp2 = billSplit(b); h += '<tr><td>Sold</td><td class="r">' + inr(sp2.sold) + '</td></tr><tr><td>Bought</td><td class="r">' + inr(sp2.bought) + '</td></tr>'; }
   h += '<tr class="big"><td>' + (billMixed(b) ? (b.type === 'sell' ? 'TOTAL (party pays)' : 'TOTAL (we pay)') : 'TOTAL') + '</td><td class="r">₹' + inr(b.total) + '</td></tr>';
+  // v5.4 (thermal/slip): party's earlier cash Baki/Jama goes between TOTAL and Received, Balance = after this bill
+  var ob = thermal && b.partyId && !b.rtgs ? partyBalAround(b) : null, oc = ob ? Math.round(ob.before.cash || 0) : 0, hadOld = Math.abs(oc) >= 1;
+  if (hadOld) h += '<tr><td>' + (oc > 0 ? 'Baki' : 'Jama') + ' (old)</td><td class="r">' + ((oc > 0) === (b.type === 'sell') ? '+ ' : '− ') + inr(Math.abs(oc)) + '</td></tr>';
   h += '<tr><td>' + (b.type === 'sell' ? 'Received' : 'Paid') + ' (' + (b.rtgs ? 'RTGS' : 'CASH') + ')</td><td class="r">' + inr(b.rtgs ? b.total : b.paid) + '</td></tr>';
-  if (Math.abs(b.due) >= 1) h += '<tr class="tot"><td>Balance</td><td class="r">' + inr(b.due) + '</td></tr>';
+  if (hadOld) { var nc = Math.round(ob.after.cash || 0); h += '<tr class="tot"><td>Balance' + (Math.abs(nc) >= 1 ? ' (' + (nc > 0 ? 'Baki' : 'Jama') + ')' : '') + '</td><td class="r">' + (Math.abs(nc) >= 1 ? inr(Math.abs(nc)) : 'Settled') + '</td></tr>'; }
+  else if (Math.abs(b.due) >= 1) h += '<tr class="tot"><td>Balance</td><td class="r">' + inr(b.due) + '</td></tr>';
   if (thermal) {
-    var ob = b.partyId && !b.rtgs ? partyBalAround(b) : null, hadOld = ob && ACCTS.some(function (k) { return Math.abs(ob.before[k] || 0) > 0.0005; });
-    if (hadOld) { // v5.3: party had Baki/Jama before: show old, what this bill cut/added, and the new balance
-      var dc = (ob.after.cash || 0) - (ob.before.cash || 0), oc = ob.before.cash || 0;
-      h += '<tr><td colspan="2"><div class="hr"></div></td></tr>' + balRows(ob.before, 'Old', false);
-      if (Math.abs(dc) >= 0.5) h += '<tr><td>' + (oc && (dc > 0) !== (oc > 0) ? 'Cut today' : 'Added today') + '</td><td class="r">' + (oc && (dc > 0) !== (oc > 0) ? '− ' : '+ ') + inr(Math.abs(dc)) + '</td></tr>';
-      h += balRows(ob.after, 'New', true).replace('New balance</td><td class="r">Nil', 'New balance</td><td class="r">Settled');
-    }
     h += '</table>';
     if (b.partyId && !hadOld) { var c = compute().party[b.partyId]; if (c) h += '<div class="hr"></div><div class="muted">Party balance: ' + balancePlain(c) + '</div>'; }
     if (b.note) h += '<div class="muted">Note: ' + esc(b.note) + '</div>';
