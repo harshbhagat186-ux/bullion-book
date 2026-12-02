@@ -658,11 +658,11 @@ function billHtml(b, paper) {
 }
 function defPaper() {
   var p = D.settings.paper;
-  if ((p === '58' || p === '80') && (!HAS_APP || !D.settings.paper44)) p = 'slip'; // v4.4: old 3-inch default printed small in the corner of the Canon slip
+  if (!HAS_APP && (p === '58' || p === '80')) p = 'slip'; // v4.5: printer size choices work as before
   return p;
 }
 function slipCfg(S) {
-  if (!S.slip44) return { w: 102, h: 142, t: 0, aw: 96, ah: 134 }; // v4.4: paper 10.2 x 14.2 cm, bill fills the page
+  if (!S.slip35 && !S.slip44) return { w: 102, h: 142, t: 0, aw: 96, ah: 134 }; // v4.4 default: paper 10.2 x 14.2 cm, bill fills the page; v4.5 keeps sizes saved earlier
   var w = num(S.slipW) || 102, h = num(S.slipH) || 142;
   return { w: w, h: h, t: S.slipTop == null ? 0 : num(S.slipTop), aw: num(S.slipAW) || w - 10, ah: num(S.slipAH) || h - 12 };
 }
@@ -1232,7 +1232,7 @@ V.printer = function () {
   }
   return h;
 };
-function setPaper(p) { D.settings.paper = p; D.settings.paper44 = true; save(); show(); }
+function setPaper(p) { D.settings.paper = p; save(); show(); }
 function setSlip() { var S = D.settings; S.slipW = num($('sl_w').value) || 102; S.slipH = num($('sl_h').value) || 142; S.slipAW = num($('sl_aw').value) || S.slipW - 10; S.slipAH = num($('sl_ah').value) || S.slipH - 12; S.slipTop = $('sl_t').value === '' ? 0 : num($('sl_t').value); S.slip44 = true; save(); toast('Slip size saved'); }
 function setBtW(n) { D.settings.btWidth = n; save(); show(); }
 function btScan() {
