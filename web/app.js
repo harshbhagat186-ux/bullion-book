@@ -671,8 +671,8 @@ function billHtml(b, paper) {
   h += '<tr><td>' + (b.type === 'sell' ? 'Received' : 'Paid') + ' (' + (b.rtgs ? 'RTGS' : 'CASH') + ')</td><td class="r">' + inr(b.rtgs ? b.total : b.paid) + '</td></tr>';
   if (Math.abs(b.due) >= 1) h += '<tr class="tot"><td>Balance</td><td class="r">' + inr(b.due) + '</td></tr>';
   if (thermal) {
-    if (b.partyId) { var ob = partyBalAround(b); if (ob) h += '<tr><td colspan="2"><div class="hr"></div></td></tr>' + balRows(ob.before, 'Old', false) + balRows(ob.after, 'Now', true); }
     h += '</table>';
+    if (b.partyId) { var c = compute().party[b.partyId]; if (c) h += '<div class="hr"></div><div class="muted">Party balance: ' + balancePlain(c) + '</div>'; }
     if (b.note) h += '<div class="muted">Note: ' + esc(b.note) + '</div>';
     h += '<div class="hr"></div><div class="c">' + esc(S.footer) + '</div>' + (slip ? '</div>' : '<br>');
   } else {
