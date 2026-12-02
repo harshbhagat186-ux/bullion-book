@@ -717,7 +717,14 @@ function printBill(id, paper) {
     return;
   }
   var html = billHtml(b, paper);
-  if (paper === 'slip') fitSlip(html, function (h) { printHtml(h, 'Bill ' + b.no, paper); });
+  if (paper === 'slip') fitSlip(html, function (h) {
+    if (HAS_APP) {
+      // v5.0: the phone's print service only has A4 and centres the page on it, which pushed the bill
+      // ~7 cm down the slip. Print an A4 page with the bill at the top centre: the slip is fed centred, so it lands on the slip.
+      h = h.replace(/@page\{size:[^;]*;margin:0\}/, '@page{size:A4;margin:0}').replace('</style>', 'html{width:210mm;height:297mm;margin:0}body{margin:3mm auto 0 !important}</style>');
+      printHtml(h, 'Bill ' + b.no, 'a4');
+    } else printHtml(h, 'Bill ' + b.no, paper);
+  });
   else printHtml(html, 'Bill ' + b.no, paper);
 }
 /* v4.7: size the slip text here (on screen), then print fixed sizes. The phone's print view
