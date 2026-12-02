@@ -573,7 +573,12 @@ V.bill = function (id) {
     var sc = slipCfg(D.settings);
     var inp = function (id, label, val, step) { return '<label class="f" style="margin:0 0 8px"><span>' + label + '</span><input id="' + id + '" type="number" step="' + (step || 'any') + '" inputmode="decimal" value="' + val + '" onchange="App.savePrintSetup(\'' + b.id + '\')"></label>'; };
     h += '<h3>Preview</h3><div class="preview" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;padding:12px">' +
-      '<div style="background:#e6e6e6;border-radius:8px;padding:8px;flex:1 1 300px;max-width:440px"><div id="pvbox" style="margin:0 auto;background:#fff;box-shadow:0 0 0 1px #999,0 2px 8px rgba(0,0,0,.25);overflow:hidden"><iframe id="pv" style="border:0;min-height:0;background:#fff;transform-origin:0 0"></iframe></div></div>' +
+      '<div style="flex:1 1 300px;max-width:470px;padding:4px 4px 4px 26px;position:relative">' +
+      '<div id="pvw" style="text-align:center;font-size:13px;font-weight:600;color:#555;margin-bottom:4px">&larr; ' + (sc.w / 10) + ' cm &rarr;</div>' +
+      '<div style="position:relative;margin:0 auto" id="pvwrap"><div id="pvh" style="position:absolute;left:-24px;top:0;bottom:0;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-size:13px;font-weight:600;color:#555">&larr; ' + (sc.h / 10) + ' cm &rarr;</div>' +
+      '<div id="pvbox" style="position:relative;background:#fff;border:2px dashed #333;overflow:hidden;box-sizing:content-box"><iframe id="pv" style="border:0;min-height:0;background:#fff;transform-origin:0 0;display:block"></iframe>' +
+      '<div id="pvarea" style="position:absolute;border:1px dotted #c08a00;pointer-events:none"></div></div></div>' +
+      '<div class="muted" style="font-size:12px;text-align:center;margin-top:6px">Black dashes = paper edge · gold dots = print area</div></div>' +
       '<div style="flex:1 1 260px"><h2 id="ps_title" style="margin-top:0">Paper size: ' + sc.w + ' × ' + sc.h + ' mm</h2>' +
       '<div class="row">' + inp('ps_w', 'Width (mm)', sc.w) + inp('ps_h', 'Height (mm)', sc.h) + '</div>' +
       inp('ps_z', 'Text size (%)', sc.z, 5) +
@@ -588,9 +593,13 @@ V.bill_after = function (id) {
   var f = $('pv'), paper = defPaper();
   if (paper === 'slip') { // v4.8: true-size page preview, same sizes as the print
     var sc = slipCfg(D.settings), mmpx = 96 / 25.4, pw = sc.w * mmpx, ph = sc.h * mmpx, bx = $('pvbox');
-    var avail = bx.parentNode.clientWidth - 16, k = Math.min(avail / pw, 560 / ph);
+    var avail = bx.parentNode.parentNode.clientWidth - 40, k = Math.min(avail / pw, 560 / ph);
     f.style.width = pw + 'px'; f.style.height = ph + 'px'; f.style.transform = 'scale(' + k + ')';
     bx.style.width = (pw * k) + 'px'; bx.style.height = (ph * k) + 'px';
+    if ($('pvwrap')) $('pvwrap').style.width = (pw * k + 4) + 'px';
+    var pa = $('pvarea'), aw = Math.min(sc.aw, sc.w - 4), ah = Math.min(sc.ah, sc.h - 4);
+    if (pa) { pa.style.left = ((sc.w - aw) / 2 * mmpx * k) + 'px'; pa.style.top = ((sc.h - 2 - ah) / 2 * mmpx * k) + 'px'; pa.style.width = (aw * mmpx * k) + 'px'; pa.style.height = (ah * mmpx * k) + 'px'; }
+    if ($('pvw')) $('pvw').innerHTML = '&larr; ' + (sc.w / 10) + ' cm &rarr;'; if ($('pvh')) $('pvh').innerHTML = '&larr; ' + (sc.h / 10) + ' cm &rarr;';
     fitSlip(billHtml(b, 'slip'), function (h) { f.srcdoc = h; });
     return;
   }
