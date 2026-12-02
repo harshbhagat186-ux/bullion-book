@@ -637,7 +637,7 @@ function billHtml(b, paper) {
     'h1{font-size:' + (slip ? '1.5em' : thermal ? '15px' : '22px') + ';margin:0}.c{text-align:center}.r{text-align:right}table{width:100%;border-collapse:collapse}' +
     'th,td{padding:' + (thermal ? '2px 1px' : '5px 6px') + ';vertical-align:top}' +
     (thermal ? 'th{border-bottom:1px dashed #000;text-align:left}.hr{border-top:1px dashed #000;margin:4px 0}' : 'th,td.b{border:1px solid #555}th{background:#f1e7cf;text-align:left}.hr{border-top:1px solid #000;margin:8px 0}.box{border:1px solid #555;padding:8px}') +
-    (slip ? 'th,td{padding:3px 2px}.hr{margin:6px 0}' : '') +
+    (slip ? 'th,td{padding:0.8mm 0.5mm}.hr{margin:1.6mm 0}' : '') +
     '.it th+th,.it td+td{border-left:1px solid #000}.it th,.it td{padding-left:4px;padding-right:4px}.tot td{font-weight:bold}.big{font-size:' + (slip ? '1.2em' : thermal ? '13px' : '16px') + ';font-weight:bold}.muted{color:#444}.ttl{font-weight:bold;letter-spacing:1px}';
   var h = '<!doctype html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + (slip ? '<div class="wrap">' : '');
   h += '<div class="c"><h1>' + esc(S.shopName) + '</h1>' + (S.tagline ? '<div>' + esc(S.tagline) + '</div>' : '') + (S.address ? '<div>' + esc(S.address).replace(/\n/g, '<br>') + '</div>' : '') + (S.phone ? '<div>Ph: ' + esc(S.phone) + '</div>' : '') + '</div>';
@@ -692,7 +692,8 @@ function defPaper() {
 function slipCfg(S) {
   if (!S.slip44) return { w: 102, h: 142, t: 0, l: 0, z: 100, aw: 96, ah: 134 }; // v4.6: paper 10.2 x 14.2 cm, bill fills the page (old 155 mm setting replaced)
   var w = num(S.slipW) || 102, h = num(S.slipH) || 142;
-  return { w: w, h: h, t: S.slipTop == null ? 0 : num(S.slipTop), l: num(S.slipLeft) || 0, z: num(S.slipZoom) || 100, aw: num(S.slipAW) || w - 6, ah: num(S.slipAH) || h - 8 };
+  var nw = !!S.slip49; // v4.9: older move/text settings were made for the centred layout, so start fresh
+  return { w: w, h: h, t: nw && S.slipTop != null ? num(S.slipTop) : 0, l: nw ? num(S.slipLeft) || 0 : 0, z: nw ? num(S.slipZoom) || 100 : 100, aw: num(S.slipAW) || w - 6, ah: num(S.slipAH) || h - 8 };
 }
 function balancePlain(c) {
   var p = [];
@@ -729,6 +730,9 @@ function fitSlip(html, cb) {
     try { f.remove(); } catch (e) {}
     var out = html.replace(/<script>[\s\S]*?<\/script>/, '');
     if (fs && sc.z !== 100) fs = (Math.round(parseFloat(fs) * sc.z / 10) / 10) + 'px';
+    // v4.9: sizes in mm (not screen px) and bill starts at the top, so the printer can't shrink it or push it down
+    if (fs) fs = (Math.round(parseFloat(fs) * 25.4 / 96 * 100) / 100) + 'mm';
+    out = out.replace('</style>', 'body{justify-content:flex-start !important}</style>');
     if (fs) out = out.replace('</style>', 'body{font-size:' + fs + ' !important}.wrap{line-height:' + (lh || '1.15') + ' !important}</style>');
     cb(out);
   }
@@ -1291,16 +1295,16 @@ function savePrintSetup(id) {
   var S = D.settings, w = num($('ps_w').value) || 102, h = num($('ps_h').value) || 142;
   if (w !== num(S.slipW) || h !== num(S.slipH) || !S.slip44) { S.slipAW = w - 6; S.slipAH = h - 8; }
   S.slipW = w; S.slipH = h; S.slipZoom = Math.max(30, Math.min(200, num($('ps_z').value) || 100));
-  S.slipTop = num($('ps_t').value) || 0; S.slipLeft = num($('ps_l').value) || 0; S.slip44 = true;
+  S.slipTop = num($('ps_t').value) || 0; S.slipLeft = num($('ps_l').value) || 0; S.slip44 = true; S.slip49 = true;
   save(); toast('Saved');
   var sc = slipCfg(S); if ($('ps_title')) $('ps_title').textContent = 'Paper size: ' + sc.w + ' × ' + sc.h + ' mm';
   if ($('pv') && id) V.bill_after(id); else show();
 }
 function resetPrintSetup(id) {
-  var S = D.settings; S.slipW = 102; S.slipH = 142; S.slipAW = 96; S.slipAH = 134; S.slipZoom = 100; S.slipTop = 0; S.slipLeft = 0; S.slip44 = true;
+  var S = D.settings; S.slipW = 102; S.slipH = 142; S.slipAW = 96; S.slipAH = 134; S.slipZoom = 100; S.slipTop = 0; S.slipLeft = 0; S.slip44 = true; S.slip49 = true;
   save(); toast('Reset to 102 × 142 mm'); show();
 }
-function setSlip() { var S = D.settings; S.slipW = num($('sl_w').value) || 102; S.slipH = num($('sl_h').value) || 142; S.slipAW = num($('sl_aw').value) || S.slipW - 10; S.slipAH = num($('sl_ah').value) || S.slipH - 12; S.slipTop = $('sl_t').value === '' ? 0 : num($('sl_t').value); S.slip44 = true; save(); toast('Slip size saved'); }
+function setSlip() { var S = D.settings; S.slipW = num($('sl_w').value) || 102; S.slipH = num($('sl_h').value) || 142; S.slipAW = num($('sl_aw').value) || S.slipW - 10; S.slipAH = num($('sl_ah').value) || S.slipH - 12; S.slipTop = $('sl_t').value === '' ? 0 : num($('sl_t').value); S.slip44 = true; S.slip49 = true; save(); toast('Slip size saved'); }
 function setBtW(n) { D.settings.btWidth = n; save(); show(); }
 function btScan() {
   var r = JSON.parse(Android.btDevices());
