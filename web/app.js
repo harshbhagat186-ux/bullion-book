@@ -653,7 +653,7 @@ function billHtml(b, paper) {
     if (b.note) h += '<div style="margin-top:6px">Note: ' + esc(b.note) + '</div>';
     h += '<table style="margin-top:40px"><tr><td class="muted" style="width:60%">' + esc(S.terms) + '<br>' + esc(S.footer) + '</td><td class="r">For <b>' + esc(S.shopName) + '</b><br><br><br>Authorised Signatory</td></tr></table>';
   }
-  if (slip) h += '<script>(function(){var b=document.body,w=document.querySelector(".wrap");if(!w)return;var cs=getComputedStyle(b),av=b.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),f=parseFloat(cs.fontSize);function ok(){return w.scrollHeight<=av&&w.scrollWidth<=w.clientWidth+1;}while(f<34){b.style.fontSize=(f+0.5)+"px";if(!ok()){b.style.fontSize=f+"px";break;}f+=0.5;}while(!ok()&&f>8){f-=0.5;b.style.fontSize=f+"px";}var lh=1.15;w.style.lineHeight=lh;while(lh<3.2){w.style.lineHeight=(lh+0.05);if(!ok()){w.style.lineHeight=lh;break;}lh+=0.05;}})();</script>';
+  if (slip) h += '<script>(function(){var b=document.body,w=document.querySelector(".wrap");if(!w)return;var cs=getComputedStyle(b),av=b.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),f=parseFloat(cs.fontSize);if(!(av>0)||!w.scrollHeight||!w.clientWidth)return;function ok(){return w.scrollHeight<=av&&w.scrollWidth<=w.clientWidth+1;}while(f<34){b.style.fontSize=(f+0.5)+"px";if(!ok()){b.style.fontSize=f+"px";break;}f+=0.5;}while(!ok()&&f>8){f-=0.5;b.style.fontSize=f+"px";}var lh=1.15;w.style.lineHeight=lh;while(lh<3.2){w.style.lineHeight=(lh+0.05);if(!ok()){w.style.lineHeight=lh;break;}lh+=0.05;}})();</script>';
   return h + '</body></html>';
 }
 function defPaper() {
@@ -687,7 +687,31 @@ function printBill(id, paper) {
     openModal('<h3>Print size</h3><div class="btns"><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'slip\')">Full page slip (10.2 × 14.2 cm)</button><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'a4\')">A4 / PDF</button></div>');
     return;
   }
-  printHtml(billHtml(b, paper), 'Bill ' + b.no, paper);
+  var html = billHtml(b, paper);
+  if (paper === 'slip') fitSlip(html, function (h) { printHtml(h, 'Bill ' + b.no, paper); });
+  else printHtml(html, 'Bill ' + b.no, paper);
+}
+/* v4.7: size the slip text here (on screen), then print fixed sizes. The phone's print view
+   can't measure text, so it used to grow the text until it ran off the page. */
+function fitSlip(html, cb) {
+  var sc = slipCfg(D.settings), done = false, f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;left:-3000px;top:0;border:0;visibility:hidden;width:' + sc.w + 'mm;height:' + sc.h + 'mm';
+  function fin(fs, lh) {
+    if (done) return; done = true;
+    try { f.remove(); } catch (e) {}
+    var out = html.replace(/<script>[\s\S]*?<\/script>/, '');
+    if (fs) out = out.replace('</style>', 'body{font-size:' + fs + ' !important}.wrap{line-height:' + (lh || '1.15') + ' !important}</style>');
+    cb(out);
+  }
+  f.onload = function () {
+    try {
+      var d = f.contentDocument, bd = d.body, w = d.querySelector('.wrap');
+      fin(bd.style.fontSize, w && w.style.lineHeight);
+    } catch (e) { fin(); }
+  };
+  setTimeout(function () { fin(); }, 3000);
+  f.srcdoc = html;
+  document.body.appendChild(f);
 }
 
 /* ESC/POS for Bluetooth thermal printers */
