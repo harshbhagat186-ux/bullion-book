@@ -648,7 +648,7 @@ function billHtml(b, paper) {
     h += '<table class="it"><tr><th>Item</th><th class="r">Wt</th><th class="r">Rate</th><th class="r">Amt</th></tr>';
     b.lines.forEach(function (l) {
       var it = ITEMS[l.item];
-      h += '<tr><td>' + lineName(b, l) + (lineNote(l, b) ? '<br><span class="muted">' + lineNote(l, b) + '</span>' : '') + (it.touch || l.touch < 100 ? '<br><span class="muted">T ' + l.touch + '% F ' + w(l.fine) + '</span>' : '') + '</td><td class="r">' + w(l.weight) + '<br><span class="muted">' + unitOf(it.metal) + '</span></td><td class="r">' + inr(l.rate) + '</td><td class="r">' + inr(l.amount) + '</td></tr>';
+      h += '<tr><td>' + lineName(b, l) + (lineNote(l, b) ? '<br><span class="muted">' + lineNote(l, b) + '</span>' : '') + '</td><td class="r">' + w(l.weight) + ' <span class="muted">' + unitOf(it.metal) + '</span>' + (it.touch || l.touch < 100 ? '<br><span class="muted">T ' + l.touch + '%</span><br><span class="muted">F ' + w(l.fine) + '</span>' : '') + '</td><td class="r">' + inr(l.rate) + '</td><td class="r">' + inr(l.amount) + '</td></tr>';
     });
     h += '</table><div class="hr"></div><table>';
   } else {
@@ -671,8 +671,8 @@ function billHtml(b, paper) {
   h += '<tr><td>' + (b.type === 'sell' ? 'Received' : 'Paid') + ' (' + (b.rtgs ? 'RTGS' : 'CASH') + ')</td><td class="r">' + inr(b.rtgs ? b.total : b.paid) + '</td></tr>';
   if (Math.abs(b.due) >= 1) h += '<tr class="tot"><td>Balance</td><td class="r">' + inr(b.due) + '</td></tr>';
   if (thermal) {
+    if (b.partyId) { var ob = partyBalAround(b); if (ob) h += '<tr><td colspan="2"><div class="hr"></div></td></tr>' + balRows(ob.before, 'Old', false) + balRows(ob.after, 'Now', true); }
     h += '</table>';
-    if (b.partyId) { var c = compute().party[b.partyId]; if (c) h += '<div class="hr"></div><div class="muted">Party balance: ' + balancePlain(c) + '</div>'; }
     if (b.note) h += '<div class="muted">Note: ' + esc(b.note) + '</div>';
     h += '<div class="hr"></div><div class="c">' + esc(S.footer) + '</div>' + (slip ? '</div>' : '<br>');
   } else {
@@ -694,6 +694,24 @@ function slipCfg(S) {
   var w = num(S.slipW) || 102, h = num(S.slipH) || 142;
   var nw = !!S.slip49; // v4.9: older move/text settings were made for the centred layout, so start fresh
   return { w: w, h: h, t: nw && S.slipTop != null ? num(S.slipTop) : 0, l: nw ? num(S.slipLeft) || 0 : 0, z: nw ? num(S.slipZoom) || 100 : 100, aw: num(S.slipAW) || w - 6, ah: num(S.slipAH) || h - 8 };
+}
+/* v5.1: party Baki/Jama just before this bill and after it (for the bill print) */
+function partyBalAround(b) {
+  if (!b.partyId) return null;
+  function key(x) { return (x.date || '') + ' ' + (x.time || '') + ' ' + (x.createdAt || ''); }
+  var k = key(b), ob = D.bills, oe = D.entries, r = {};
+  try {
+    D.bills = ob.filter(function (x) { return x.id !== b.id && key(x) < k; }); D.entries = oe.filter(function (x) { return key(x) < k; });
+    r.before = compute().party[b.partyId] || { cash: 0, silver: 0, gold: 0 };
+    D.bills = D.bills.concat([b]);
+    r.after = compute().party[b.partyId] || { cash: 0, silver: 0, gold: 0 };
+  } finally { D.bills = ob; D.entries = oe; }
+  return r;
+}
+function balRows(c, pre, bold) {
+  var h = '';
+  ACCTS.forEach(function (a) { var v = c[a] || 0; if (Math.abs(v) > 0.0005) h += '<tr' + (bold ? ' class="tot"' : '') + '><td>' + pre + ' ' + (a === 'cash' ? '' : acctLabel(a) + ' ') + (v > 0 ? 'Baki' : 'Jama') + '</td><td class="r">' + (a === 'cash' ? inr(Math.abs(v)) : w(Math.abs(v), a)) + '</td></tr>'; });
+  return h || '<tr' + (bold ? ' class="tot"' : '') + '><td>' + pre + ' balance</td><td class="r">Nil</td></tr>';
 }
 function balancePlain(c) {
   var p = [];
