@@ -569,12 +569,31 @@ V.bill = function (id) {
   h += '</div>';
   h += '<div class="btns"><button class="btn gold" onclick="App.printBill(\'' + b.id + '\')">Print / PDF</button>' + (HAS_APP ? '<button class="btn dark" onclick="App.btPrintBill(\'' + b.id + '\')">Bluetooth print</button>' : '') + '<button class="btn" onclick="App.shareBill(\'' + b.id + '\')">Share</button></div>';
   h += '<div class="btns"><button class="btn" onclick="App.editBill(\'' + b.id + '\')">Edit</button><button class="btn red" onclick="App.delBill(\'' + b.id + '\')">Delete</button></div>';
-  h += '<h3>Preview</h3><div class="preview"><iframe id="pv"></iframe></div>';
+  if (defPaper() === 'slip') {
+    var sc = slipCfg(D.settings);
+    h += '<div class="card" style="margin-top:10px"><h2>Print setup</h2><div class="row">' +
+      '<label class="f"><span>Paper width (mm)</span><input id="ps_w" type="number" step="any" inputmode="decimal" value="' + sc.w + '"></label>' +
+      '<label class="f"><span>Paper height (mm)</span><input id="ps_h" type="number" step="any" inputmode="decimal" value="' + sc.h + '"></label></div>' +
+      '<div class="row"><label class="f"><span>Text size (%)</span><input id="ps_z" type="number" step="5" inputmode="decimal" value="' + sc.z + '"></label>' +
+      '<label class="f"><span>Move down (mm) <small>minus = up</small></span><input id="ps_t" type="number" step="any" inputmode="decimal" value="' + sc.t + '"></label>' +
+      '<label class="f"><span>Move right (mm) <small>minus = left</small></span><input id="ps_l" type="number" step="any" inputmode="decimal" value="' + sc.l + '"></label></div>' +
+      '<div class="btns"><button class="btn gold" onclick="App.savePrintSetup(\'' + b.id + '\')">Save &amp; update preview</button><button class="btn" onclick="App.resetPrintSetup(\'' + b.id + '\')">Reset to 102 × 142</button></div>' +
+      '<p class="muted" style="font-size:12px;margin:4px 0 0">Set the same paper size in the printer / print screen. Preview below shows the whole paper.</p></div>';
+    h += '<h3>Preview · paper ' + sc.w + ' × ' + sc.h + ' mm</h3><div class="preview" style="background:#e6e6e6"><div id="pvbox" style="margin:0 auto;background:#fff;box-shadow:0 0 0 1px #999,0 2px 8px rgba(0,0,0,.25);overflow:hidden"><iframe id="pv" style="border:0;min-height:0;background:#fff;transform-origin:0 0"></iframe></div></div>';
+  } else h += '<h3>Preview</h3><div class="preview"><iframe id="pv"></iframe></div>';
   return h;
 };
 V.bill_after = function (id) {
   var b = billById(id); if (!b) return;
   var f = $('pv'), paper = defPaper();
+  if (paper === 'slip') { // v4.8: true-size page preview, same sizes as the print
+    var sc = slipCfg(D.settings), mmpx = 96 / 25.4, pw = sc.w * mmpx, ph = sc.h * mmpx, bx = $('pvbox');
+    var avail = bx.parentNode.clientWidth - 16, k = Math.min(avail / pw, 520 / ph);
+    f.style.width = pw + 'px'; f.style.height = ph + 'px'; f.style.transform = 'scale(' + k + ')';
+    bx.style.width = (pw * k) + 'px'; bx.style.height = (ph * k) + 'px';
+    fitSlip(billHtml(b, 'slip'), function (h) { f.srcdoc = h; });
+    return;
+  }
   var wide = !(paper === '58' || paper === '80' || paper === 'slip');
   f.srcdoc = billHtml(b, paper === 'ask' ? 'slip' : paper);
   f.onload = function () {
@@ -598,13 +617,13 @@ function delBill(id) {
 /* ---------- printing ---------- */
 function billHtml(b, paper) {
   var S = D.settings, slip = paper === 'slip', thermal = paper === '58' || paper === '80' || slip;
-  var sl = slipCfg(S), sw = sl.w, sh = sl.h, st = sl.t, aw = Math.min(sl.aw, sw - 4), ah = Math.min(sl.ah, sh - 4), px = (sw - aw) / 2, py = (sh - 2 - ah) / 2;
+  var sl = slipCfg(S), sw = sl.w, sh = sl.h, st = sl.t, sx = sl.l || 0, aw = Math.min(sl.aw, sw - 4), ah = Math.min(sl.ah, sh - 4), px = (sw - aw) / 2, py = (sh - 2 - ah) / 2;
   var width = paper === '58' ? '54mm' : paper === '80' ? '74mm' : slip ? aw + 'mm' : '190mm';
   var nl = b.lines.length, sfs = nl > 6 ? 13 : nl > 4 ? 15 : nl > 2 ? 17 : 20;
   var party = partyById(b.partyId) || {};
   var title = billMixed(b) ? 'SALE &amp; PURCHASE BILL' : b.type === 'sell' ? (b.gstOn ? 'TAX INVOICE' : 'SALE BILL') : 'PURCHASE BILL';
   var css = '@page{size:' + (slip ? sw + 'mm ' + sh + 'mm' : thermal ? (paper === '58' ? '58mm' : '80mm') + ' auto' : (paper === 'a5' ? 'A5' : 'A4')) + ';margin:' + (slip ? '0' : thermal ? '2mm' : '10mm') + '}' +
-    (slip ? 'html,body{margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#000;box-sizing:border-box;width:' + sw + 'mm;height:' + (sh - 2) + 'mm;padding:' + (py + st) + 'mm ' + px + 'mm ' + Math.max(0, py - st) + 'mm;display:flex;flex-direction:column;justify-content:center;overflow:hidden;font-size:' + sfs + 'px}.wrap{width:100%}'
+    (slip ? 'html,body{margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#000;box-sizing:border-box;width:' + sw + 'mm;height:' + (sh - 2) + 'mm;padding:' + py + 'mm ' + px + 'mm;display:flex;flex-direction:column;justify-content:center;overflow:hidden;font-size:' + sfs + 'px}.wrap{width:100%' + (st || sx ? ';transform:translate(' + sx + 'mm,' + st + 'mm)' : '') + '}'
       : 'body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0 auto;width:' + width + ';font-size:' + (thermal ? (paper === '58' ? '10px' : '11.5px') : '12.5px') + '}') +
     'h1{font-size:' + (slip ? '1.5em' : thermal ? '15px' : '22px') + ';margin:0}.c{text-align:center}.r{text-align:right}table{width:100%;border-collapse:collapse}' +
     'th,td{padding:' + (thermal ? '2px 1px' : '5px 6px') + ';vertical-align:top}' +
@@ -662,9 +681,9 @@ function defPaper() {
   return p;
 }
 function slipCfg(S) {
-  if (!S.slip44) return { w: 102, h: 142, t: 0, aw: 96, ah: 134 }; // v4.6: paper 10.2 x 14.2 cm, bill fills the page (old 155 mm setting replaced)
+  if (!S.slip44) return { w: 102, h: 142, t: 0, l: 0, z: 100, aw: 96, ah: 134 }; // v4.6: paper 10.2 x 14.2 cm, bill fills the page (old 155 mm setting replaced)
   var w = num(S.slipW) || 102, h = num(S.slipH) || 142;
-  return { w: w, h: h, t: S.slipTop == null ? 0 : num(S.slipTop), aw: num(S.slipAW) || w - 10, ah: num(S.slipAH) || h - 12 };
+  return { w: w, h: h, t: S.slipTop == null ? 0 : num(S.slipTop), l: num(S.slipLeft) || 0, z: num(S.slipZoom) || 100, aw: num(S.slipAW) || w - 6, ah: num(S.slipAH) || h - 8 };
 }
 function balancePlain(c) {
   var p = [];
@@ -700,6 +719,7 @@ function fitSlip(html, cb) {
     if (done) return; done = true;
     try { f.remove(); } catch (e) {}
     var out = html.replace(/<script>[\s\S]*?<\/script>/, '');
+    if (fs && sc.z !== 100) fs = (Math.round(parseFloat(fs) * sc.z / 10) / 10) + 'px';
     if (fs) out = out.replace('</style>', 'body{font-size:' + fs + ' !important}.wrap{line-height:' + (lh || '1.15') + ' !important}</style>');
     cb(out);
   }
@@ -1258,6 +1278,17 @@ V.printer = function () {
   return h;
 };
 function setPaper(p) { D.settings.paper = p; save(); show(); }
+function savePrintSetup(id) {
+  var S = D.settings, w = num($('ps_w').value) || 102, h = num($('ps_h').value) || 142;
+  if (w !== num(S.slipW) || h !== num(S.slipH) || !S.slip44) { S.slipAW = w - 6; S.slipAH = h - 8; }
+  S.slipW = w; S.slipH = h; S.slipZoom = Math.max(30, Math.min(200, num($('ps_z').value) || 100));
+  S.slipTop = num($('ps_t').value) || 0; S.slipLeft = num($('ps_l').value) || 0; S.slip44 = true;
+  save(); toast('Print setup saved'); show();
+}
+function resetPrintSetup(id) {
+  var S = D.settings; S.slipW = 102; S.slipH = 142; S.slipAW = 96; S.slipAH = 134; S.slipZoom = 100; S.slipTop = 0; S.slipLeft = 0; S.slip44 = true;
+  save(); toast('Reset to 102 × 142 mm'); show();
+}
 function setSlip() { var S = D.settings; S.slipW = num($('sl_w').value) || 102; S.slipH = num($('sl_h').value) || 142; S.slipAW = num($('sl_aw').value) || S.slipW - 10; S.slipAH = num($('sl_ah').value) || S.slipH - 12; S.slipTop = $('sl_t').value === '' ? 0 : num($('sl_t').value); S.slip44 = true; save(); toast('Slip size saved'); }
 function setBtW(n) { D.settings.btWidth = n; save(); show(); }
 function btScan() {
@@ -1386,7 +1417,7 @@ window.App = {
   setSD: function (o) { for (var k in o) sdState[k] = o[k]; if (o.range === 'custom' && !sdState.from) { sdState.from = today().slice(0, 8) + '01'; sdState.to = today(); } show(); },
   sdType: function (t) { sdType = t; show(); }, sdCalc: sdCalc, sdAdd: sdAdd, sdTick: sdTick, sdDel: sdDel,
   saveStockMatch: saveStockMatch, setDB: function (v) { dbState.date = (v && v <= today()) ? v : today(); show(); }, printDay: printDay, waDay: waDay,
-  saveSettings: saveSettings, resetOpening: resetOpening, setPaper: setPaper, setSlip: setSlip, setBtW: setBtW, btScan: btScan, btPick: btPick, btTest: btTest,
+  saveSettings: saveSettings, resetOpening: resetOpening, setPaper: setPaper, setSlip: setSlip, savePrintSetup: savePrintSetup, resetPrintSetup: resetPrintSetup, setBtW: setBtW, btScan: btScan, btPick: btPick, btTest: btTest,
   addUser: function () { var e = $('u_e').value, p = $('u_p').value; toast('Adding…'); Cloud.addUser(e, p, function (err) { if (err) toast(err); else { toast('Login added: ' + e); show(); } }); },
   removeUser: function (e) { if (!confirm('Remove ' + e + '? They will not be able to open the shop any more.')) return; Cloud.removeUser(e, function (err) { toast(err || 'Removed'); show(); }); },
   resetUser: function (e) { Cloud.resetPassword(e, function (err) { toast(err || 'Password reset email sent to ' + e); }); },
