@@ -571,15 +571,15 @@ V.bill = function (id) {
   h += '<div class="btns"><button class="btn" onclick="App.editBill(\'' + b.id + '\')">Edit</button><button class="btn red" onclick="App.delBill(\'' + b.id + '\')">Delete</button></div>';
   if (defPaper() === 'slip') {
     var sc = slipCfg(D.settings);
-    h += '<div class="card" style="margin-top:10px"><h2>Print setup</h2><div class="row">' +
-      '<label class="f"><span>Paper width (mm)</span><input id="ps_w" type="number" step="any" inputmode="decimal" value="' + sc.w + '"></label>' +
-      '<label class="f"><span>Paper height (mm)</span><input id="ps_h" type="number" step="any" inputmode="decimal" value="' + sc.h + '"></label></div>' +
-      '<div class="row"><label class="f"><span>Text size (%)</span><input id="ps_z" type="number" step="5" inputmode="decimal" value="' + sc.z + '"></label>' +
-      '<label class="f"><span>Move down (mm) <small>minus = up</small></span><input id="ps_t" type="number" step="any" inputmode="decimal" value="' + sc.t + '"></label>' +
-      '<label class="f"><span>Move right (mm) <small>minus = left</small></span><input id="ps_l" type="number" step="any" inputmode="decimal" value="' + sc.l + '"></label></div>' +
-      '<div class="btns"><button class="btn gold" onclick="App.savePrintSetup(\'' + b.id + '\')">Save &amp; update preview</button><button class="btn" onclick="App.resetPrintSetup(\'' + b.id + '\')">Reset to 102 × 142</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:4px 0 0">Set the same paper size in the printer / print screen. Preview below shows the whole paper.</p></div>';
-    h += '<h3>Preview · paper ' + sc.w + ' × ' + sc.h + ' mm</h3><div class="preview" style="background:#e6e6e6"><div id="pvbox" style="margin:0 auto;background:#fff;box-shadow:0 0 0 1px #999,0 2px 8px rgba(0,0,0,.25);overflow:hidden"><iframe id="pv" style="border:0;min-height:0;background:#fff;transform-origin:0 0"></iframe></div></div>';
+    var inp = function (id, label, val, step) { return '<label class="f" style="margin:0 0 8px"><span>' + label + '</span><input id="' + id + '" type="number" step="' + (step || 'any') + '" inputmode="decimal" value="' + val + '" onchange="App.savePrintSetup(\'' + b.id + '\')"></label>'; };
+    h += '<h3>Preview</h3><div class="preview" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;padding:12px">' +
+      '<div style="background:#e6e6e6;border-radius:8px;padding:8px;flex:1 1 300px;max-width:440px"><div id="pvbox" style="margin:0 auto;background:#fff;box-shadow:0 0 0 1px #999,0 2px 8px rgba(0,0,0,.25);overflow:hidden"><iframe id="pv" style="border:0;min-height:0;background:#fff;transform-origin:0 0"></iframe></div></div>' +
+      '<div style="flex:1 1 260px"><h2 id="ps_title" style="margin-top:0">Paper size: ' + sc.w + ' × ' + sc.h + ' mm</h2>' +
+      '<div class="row">' + inp('ps_w', 'Width (mm)', sc.w) + inp('ps_h', 'Height (mm)', sc.h) + '</div>' +
+      inp('ps_z', 'Text size (%)', sc.z, 5) +
+      '<div class="row">' + inp('ps_t', 'Move down (mm) <small>minus = up</small>', sc.t) + inp('ps_l', 'Move right (mm) <small>minus = left</small>', sc.l) + '</div>' +
+      '<div class="btns"><button class="btn gold" onclick="App.savePrintSetup(\'' + b.id + '\')">Save</button><button class="btn" onclick="App.resetPrintSetup(\'' + b.id + '\')">Reset 102 × 142</button></div>' +
+      '<p class="muted" style="font-size:12px;margin:6px 0 0">Changes show on the preview at once. Print uses the same setup.</p></div></div>';
   } else h += '<h3>Preview</h3><div class="preview"><iframe id="pv"></iframe></div>';
   return h;
 };
@@ -588,7 +588,7 @@ V.bill_after = function (id) {
   var f = $('pv'), paper = defPaper();
   if (paper === 'slip') { // v4.8: true-size page preview, same sizes as the print
     var sc = slipCfg(D.settings), mmpx = 96 / 25.4, pw = sc.w * mmpx, ph = sc.h * mmpx, bx = $('pvbox');
-    var avail = bx.parentNode.clientWidth - 16, k = Math.min(avail / pw, 520 / ph);
+    var avail = bx.parentNode.clientWidth - 16, k = Math.min(avail / pw, 560 / ph);
     f.style.width = pw + 'px'; f.style.height = ph + 'px'; f.style.transform = 'scale(' + k + ')';
     bx.style.width = (pw * k) + 'px'; bx.style.height = (ph * k) + 'px';
     fitSlip(billHtml(b, 'slip'), function (h) { f.srcdoc = h; });
@@ -1283,7 +1283,9 @@ function savePrintSetup(id) {
   if (w !== num(S.slipW) || h !== num(S.slipH) || !S.slip44) { S.slipAW = w - 6; S.slipAH = h - 8; }
   S.slipW = w; S.slipH = h; S.slipZoom = Math.max(30, Math.min(200, num($('ps_z').value) || 100));
   S.slipTop = num($('ps_t').value) || 0; S.slipLeft = num($('ps_l').value) || 0; S.slip44 = true;
-  save(); toast('Print setup saved'); show();
+  save(); toast('Saved');
+  var sc = slipCfg(S); if ($('ps_title')) $('ps_title').textContent = 'Paper size: ' + sc.w + ' × ' + sc.h + ' mm';
+  if ($('pv') && id) V.bill_after(id); else show();
 }
 function resetPrintSetup(id) {
   var S = D.settings; S.slipW = 102; S.slipH = 142; S.slipAW = 96; S.slipAH = 134; S.slipZoom = 100; S.slipTop = 0; S.slipLeft = 0; S.slip44 = true;
