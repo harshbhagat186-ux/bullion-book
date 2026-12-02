@@ -576,7 +576,7 @@ V.bill_after = function (id) {
   var b = billById(id); if (!b) return;
   var f = $('pv'), paper = defPaper();
   var wide = !(paper === '58' || paper === '80' || paper === 'slip');
-  f.srcdoc = billHtml(b, paper === 'ask' ? '80' : paper);
+  f.srcdoc = billHtml(b, paper === 'ask' ? 'slip' : paper);
   f.onload = function () {
     try {
       var hgt = f.contentDocument.body.scrollHeight + 30;
@@ -658,11 +658,11 @@ function billHtml(b, paper) {
 }
 function defPaper() {
   var p = D.settings.paper;
-  if (!HAS_APP && (p === '58' || p === '80')) p = 'slip'; // v4.5: printer size choices work as before
+  if (p === '58' || p === '80' || !p) p = 'slip'; // v4.6: Print always fills the full slip page (2/3 inch rolls use Bluetooth print)
   return p;
 }
 function slipCfg(S) {
-  if (!S.slip35 && !S.slip44) return { w: 102, h: 142, t: 0, aw: 96, ah: 134 }; // v4.4 default: paper 10.2 x 14.2 cm, bill fills the page; v4.5 keeps sizes saved earlier
+  if (!S.slip44) return { w: 102, h: 142, t: 0, aw: 96, ah: 134 }; // v4.6: paper 10.2 x 14.2 cm, bill fills the page (old 155 mm setting replaced)
   var w = num(S.slipW) || 102, h = num(S.slipH) || 142;
   return { w: w, h: h, t: S.slipTop == null ? 0 : num(S.slipTop), aw: num(S.slipAW) || w - 10, ah: num(S.slipAH) || h - 12 };
 }
@@ -682,8 +682,9 @@ function printHtml(html, job, paper) {
 function printBill(id, paper) {
   var b = billById(id);
   paper = paper || defPaper();
+  if (paper === '58' || paper === '80') paper = 'slip';
   if (!paper || paper === 'ask') {
-    openModal('<h3>Print size</h3><div class="btns"><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'58\')">2 inch (58mm)</button><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'80\')">3 inch (80mm)</button><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'slip\')">Slip (laptop)</button><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'a4\')">A4 / PDF</button></div>');
+    openModal('<h3>Print size</h3><div class="btns"><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'slip\')">Full page slip (10.2 × 14.2 cm)</button><button class="btn" onclick="App.closeModal();App.printBill(\'' + id + '\',\'a4\')">A4 / PDF</button></div>');
     return;
   }
   printHtml(billHtml(b, paper), 'Bill ' + b.no, paper);
@@ -1222,7 +1223,7 @@ function resetOpening() {
 /* ----- Printer ----- */
 V.printer = function () {
   var S = D.settings;
-  var h = '<div class="card"><h2>Default bill size</h2><div class="seg">' + [['58', '2 inch'], ['80', '3 inch'], ['slip', 'Slip'], ['a4', 'A4'], ['ask', 'Ask']].map(function (x) { return '<button class="' + (S.paper === x[0] ? 'on' : '') + '" onclick="App.setPaper(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div></div><div class="card"><h2>Slip size (laptop printer)</h2><div class="row"><label class="f"><span>Width (mm)</span><input id="sl_w" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).w + '" onchange="App.setSlip()"></label><label class="f"><span>Height (mm)</span><input id="sl_h" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).h + '" onchange="App.setSlip()"></label></div><div class="row"><label class="f"><span>Print area width (mm)</span><input id="sl_aw" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).aw + '" onchange="App.setSlip()"></label><label class="f"><span>Print area height (mm)</span><input id="sl_ah" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).ah + '" onchange="App.setSlip()"></label></div><label class="f"><span>Move down (mm) <small>bill is centred automatically; use only if it still prints too high</small></span><input id="sl_t" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).t + '" onchange="App.setSlip()"></label><p class="muted" style="font-size:12px">Paper: 102 × 142 mm. The bill fills the print area, centred. In the Canon driver set Custom paper size to exactly the same paper size (102 × 142 mm). In Chrome print: Pages <b>All</b>, Margins <b>None</b>, Scale <b>Default</b>. Feed the slip short side first, centred, guides touching.</p><p class="muted" style="font-size:12px">"Print / PDF" opens the Android print screen: choose a Wi-Fi/USB printer or <b>Save as PDF</b> to send on WhatsApp.</p></div>';
+  var h = '<div class="card"><h2>Default bill size</h2><div class="seg">' + [['slip', 'Full page slip'], ['a4', 'A4'], ['ask', 'Ask']].map(function (x) { return '<button class="' + (defPaper() === x[0] ? 'on' : '') + '" onclick="App.setPaper(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div></div><div class="card"><h2>Slip size (Canon printer)</h2><div class="row"><label class="f"><span>Width (mm)</span><input id="sl_w" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).w + '" onchange="App.setSlip()"></label><label class="f"><span>Height (mm)</span><input id="sl_h" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).h + '" onchange="App.setSlip()"></label></div><div class="row"><label class="f"><span>Print area width (mm)</span><input id="sl_aw" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).aw + '" onchange="App.setSlip()"></label><label class="f"><span>Print area height (mm)</span><input id="sl_ah" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).ah + '" onchange="App.setSlip()"></label></div><label class="f"><span>Move down (mm) <small>bill is centred automatically; use only if it still prints too high</small></span><input id="sl_t" type="number" step="any" inputmode="decimal" value="' + slipCfg(S).t + '" onchange="App.setSlip()"></label><p class="muted" style="font-size:12px">Paper: 102 × 142 mm. The bill fills the print area, centred. In the Canon driver set Custom paper size to exactly the same paper size (102 × 142 mm). In Chrome print: Pages <b>All</b>, Margins <b>None</b>, Scale <b>Default</b>. Feed the slip short side first, centred, guides touching.</p><p class="muted" style="font-size:12px">"Print / PDF" opens the Android print screen: choose a Wi-Fi/USB printer or <b>Save as PDF</b> to send on WhatsApp.</p></div>';
   if (HAS_APP) {
     h += '<div class="card"><h2>Bluetooth thermal printer</h2><p class="muted" style="font-size:12px">Pair the printer in phone Bluetooth settings first (PIN is usually 0000 or 1234), then pick it here.</p>';
     h += '<div>Selected: <b>' + esc(S.btName || 'None') + '</b></div><div class="seg" style="margin-top:10px"><button class="' + (num(S.btWidth) === 32 ? 'on' : '') + '" onclick="App.setBtW(32)">58mm (32 chars)</button><button class="' + (num(S.btWidth) === 48 ? 'on' : '') + '" onclick="App.setBtW(48)">80mm (48 chars)</button></div>';
