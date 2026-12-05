@@ -1379,6 +1379,7 @@ function btTest() {
 V.backup = function () {
   return '<div class="card"><h2>Excel</h2><p class="muted" style="font-size:13px">Exports all sheets like your old workbook: Buy Sell, Silver, Silver Rupa, Stock, Gold, G.Kachha, Baki Jama, plus Bills and Parties.</p><div class="btns"><button class="btn gold" onclick="App.exportXlsx()">Export to Excel</button></div></div>' +
     '<div class="card"><h2>Backup</h2><p class="muted" style="font-size:13px">Save a full backup file to Google Drive, WhatsApp or the phone. Keep one every week. The app also keeps 15 daily copies inside the phone.</p><div class="btns"><button class="btn dark" onclick="App.exportJson()">Save backup</button><button class="btn" onclick="App.importJson()">Restore backup</button></div></div>' +
+    '<div class="card"><h2>Move entries to another date</h2><p class="muted" style="font-size:13px">Changes the date of every bill, Received/Given/stock entry and Sauda between the two dates. A backup file is saved first.</p><div class="row"><label class="f"><span>From</span><input type="date" id="mv_from" value="' + addDays(today(), -4) + '"></label><label class="f"><span>To</span><input type="date" id="mv_to" value="' + addDays(today(), -1) + '"></label><label class="f"><span>New date</span><input type="date" id="mv_new" value="' + today() + '"></label></div><div class="btns"><button class="btn gold" onclick="App.moveDates()">Move</button>' + (localStorage.getItem('bb-undo-move') ? '<button class="btn" onclick="App.undoMove()">Undo last move</button>' : '') + '</div></div>' +
     '<div class="card"><h2>Data</h2><p class="muted" style="font-size:13px">' + D.bills.length + ' bills · ' + D.entries.length + ' entries · ' + D.parties.length + ' parties</p><div class="btns"><button class="btn red" onclick="App.wipe()">Erase all data</button></div></div>';
 };
 function saveBlob(name, mime, b64) {
@@ -1389,6 +1390,28 @@ function stamp() { var d = new Date(); return d.getFullYear() + pad(d.getMonth()
 function exportJson() {
   var s = JSON.stringify(D);
   saveBlob('BullionBook-backup-' + stamp() + '.json', 'application/json', btoa(unescape(encodeURIComponent(s))));
+}
+/* v5.8: move all records in a date range to one new date (Harsh, Dec 5). Bills moved get new numbers after that day's bills. */
+function moveDates() {
+  var f = $('mv_from').value, t = $('mv_to').value, n = $('mv_new').value;
+  if (!f || !t || !n || f > t) { toast('Choose From, To and New date'); return; }
+  function inr0(x) { return x.date >= f && x.date <= t && x.date !== n; }
+  var bs = D.bills.filter(inr0), es = D.entries.filter(inr0), ss = (D.sauda || []).filter(inr0);
+  if (!bs.length && !es.length && !ss.length) { toast('Nothing between ' + fd(f) + ' and ' + fd(t)); return; }
+  if (!confirm('Move to ' + fd(n) + ':\n' + bs.length + ' bills, ' + es.length + ' entries, ' + ss.length + ' sauda\n(from ' + fd(f) + ' to ' + fd(t) + ')\n\nA backup file is saved first. Continue?')) return;
+  var snap = JSON.stringify(D);
+  try { localStorage.setItem('bb-undo-move', snap); } catch (e) {}
+  exportJson();
+  bs.sort(function (a, b) { return (a.date + a.time + (a.createdAt || '')).localeCompare(b.date + b.time + (b.createdAt || '')); });
+  bs.forEach(function (b) { b.date = n; b.no = nextNo(b.type, n, b.id); });
+  es.forEach(function (e) { e.date = n; });
+  ss.forEach(function (x) { x.date = n; });
+  save(); toast('Moved ' + (bs.length + es.length + ss.length) + ' records to ' + fd(n)); show();
+}
+function undoMove() {
+  var s = localStorage.getItem('bb-undo-move'); if (!s) { toast('Nothing to undo'); return; }
+  if (!confirm('Undo the last date move? Anything saved after the move will also be undone.')) return;
+  D = merge(blank(), JSON.parse(s)); save(); localStorage.removeItem('bb-undo-move'); toast('Date move undone'); show();
 }
 var importCb = null;
 function importJson() {
@@ -1492,6 +1515,7 @@ window.App = {
   addUser: function () { var e = $('u_e').value, p = $('u_p').value; toast('Adding…'); Cloud.addUser(e, p, function (err) { if (err) toast(err); else { toast('Login added: ' + e); show(); } }); },
   removeUser: function (e) { if (!confirm('Remove ' + e + '? They will not be able to open the shop any more.')) return; Cloud.removeUser(e, function (err) { toast(err || 'Removed'); show(); }); },
   resetUser: function (e) { Cloud.resetPassword(e, function (err) { toast(err || 'Password reset email sent to ' + e); }); },
+  moveDates: moveDates, undoMove: undoMove,
   exportXlsx: exportXlsx, exportJson: exportJson, importJson: importJson, wipe: wipe,
   _D: function () { return D; }, _compute: compute, _toast: toast,
   _applyRemote: function (data, state, remoteEmpty) {
