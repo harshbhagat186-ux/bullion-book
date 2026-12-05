@@ -43,7 +43,8 @@ function blank() {
       hsn: { silver: '7106', gold: '7108' },
       stockItems: { bs: true, silver: true, sili: true, rupa: true, gold: true, kaccha: true, coin: true },
       paper: '80', slipW: 102, slipH: 155, slipTop: 0, btPrinter: '', btName: '', btWidth: 32,
-      hisabOpening: { silver: 0, rupu: 0, cash: 0, gold: 0, kaccha: 0 }
+      hisabOpening: { silver: 0, rupu: 0, cash: 0, gold: 0, kaccha: 0 },
+      hisabUnits: { silver: 'g', gold: 'mg' }   // Stock Hisab units, like the shop's Excel: silver in grams, gold in milligrams
     },
     opening: { bs: 0, silver: 0, sili: 0, rupa: 0, rupaFine: 0, gold: 0, kaccha: 0, kacchaFine: 0, coin: 0, cash: 0, bank: 0 },
     seq: { sell: 1, buy: 1 },
@@ -1121,6 +1122,11 @@ function hzFrom() { return D.settings.hisabFrom || ''; }
 function hzList() { return (D.hisab || []).filter(function (e) { return e && HZ_K[e.k] && (e.s === 'in' || e.s === 'out') && /^\d{4}-\d{2}-\d{2}$/.test(e.date); }); }
 function hzFmt(k, n) { n = r3(n); if (k !== 'cash') return String(n); return (n < 0 ? '-' : '') + '₹' + inr(Math.abs(n), Math.abs(n) % 1 ? 2 : 0); }
 function hzTime(ms) { var d = new Date(ms || 0); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+var HZ_G = { kg: 1000, g: 1, mg: 0.001 };   // grams in one unit
+function hzMetal(k) { return k === 'gold' || k === 'kaccha' ? 'gold' : 'silver'; }
+function hzUnit(metal) { var u = (D.settings.hisabUnits || {})[metal]; return HZ_G[u] ? u : (metal === 'gold' ? 'mg' : 'g'); }
+/* app weight (Settings unit, e.g. kg / g) -> Hisab unit (e.g. g / mg) */
+function hzConv(k, q) { if (k === 'cash') return q; var m = hzMetal(k); return r3(q * (HZ_G[unitOf(m)] || 1) / HZ_G[hzUnit(m)]); }
 /* Every Hisab line: typed here (src m) + automatic from bills (b) and Received / Given / Cash / Stock entries (e). */
 function hzRows() {
   var from = hzFrom(), rows = [];
@@ -1130,7 +1136,7 @@ function hzRows() {
     var who = (b.partyName || 'Cash') + (b.no ? ' · ' + b.no : '');
     (b.lines || []).forEach(function (l) {
       var k = HZ_MAP[l.item]; if (!k) return;
-      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: num(l.weight), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', id: b.id, t: b.time || '', ts: 0 });
+      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: hzConv(k, num(l.weight)), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', id: b.id, t: b.time || '', ts: 0 });
     });
     if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', id: b.id, t: b.time || '', ts: 0 });
   });
@@ -1138,7 +1144,7 @@ function hzRows() {
     if (!/^(recv|pay|cashin|cashout|stockin|stockout)$/.test(e.kind)) return;
     var k = e.item === 'cash' ? 'cash' : HZ_MAP[e.item]; if (!k) return;
     var dirIn = e.kind === 'recv' || e.kind === 'cashin' || e.kind === 'stockin';
-    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : (num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', id: e.id, t: e.time || '', ts: 0 });
+    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : hzConv(k, num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', id: e.id, t: e.time || '', ts: 0 });
   });
   return rows;
 }
@@ -1162,7 +1168,7 @@ V.hisab = function () {
   });
   topAction('Opening stock', hzOpening);
   function g(j) { return j % 2 ? '' : ' class="g"'; }
-  function unit(c) { return c.k === 'cash' ? '' : ' <small>(' + unitOf(c.k === 'gold' || c.k === 'kaccha' ? 'gold' : 'silver') + ')</small>'; }
+  function unit(c) { return c.k === 'cash' ? '' : ' <small>(' + hzUnit(hzMetal(c.k)) + ')</small>'; }
   var h = '<div class="hdate"><button class="btn" onclick="App.hzDay(-1)" aria-label="Previous day">&#8249;</button><input type="date" id="hz_d" value="' + day + '" onchange="App.hzSetDate(this.value)"><button class="btn" onclick="App.hzDay(1)" aria-label="Next day">&#8250;</button>' + (day !== today() ? '<button class="btn" onclick="App.hzSetDate(\'\')">Today</button>' : '<span class="muted">Today</span>') + '</div>';
   if (day < hzFrom()) h += '<div class="card muted">Hisab starts on <b>' + fd(hzFrom()) + '</b>. To start earlier, change the date in <b>Opening stock</b>.</div>';
   else if (!hzList().length && !HZ.some(function (c) { return num((D.settings.hisabOpening || {})[c.k]); })) h += '<div class="card"><b>Start here:</b> tap <b>Opening stock</b> at the top and enter your balance once (or tap <b>Fill from app stock</b> there). Bills and Received / Given / Cash / Stock entries show here by themselves. You can also type extra Buy / Sell in the <b>+</b> boxes.</div>';
@@ -1226,21 +1232,23 @@ function hzDel() {
 }
 function hzOpening() {
   var s = D.settings.hisabOpening || {};
-  function f(k) { return '<label class="f"><span>' + HZ_K[k].name + (k === 'cash' ? ' (₹)' : '') + '</span><input id="hzo_' + k + '" inputmode="decimal" autocomplete="off" value="' + (num(s[k]) ? esc(s[k]) : '') + '" placeholder="0"></label>'; }
-  openModal('<h3>Opening stock · Stock Hisab</h3><p class="muted" style="font-size:13px">Your balance at the start of this date. Bills and entries from this date on are counted by themselves, and every next day takes its B/F from the day before.</p><label class="f"><span>Hisab starts on</span><input type="date" id="hzo_from" value="' + (hzFrom() || hzDay0()) + '"></label><div class="btns" style="margin:0 0 12px"><button class="btn" onclick="App.hzFill()">Fill from app stock</button></div><div class="row">' + f('silver') + f('rupu') + '</div><div class="row">' + f('cash') + f('gold') + '</div><div class="row">' + f('kaccha') + '<span></span></div><div class="btns"><button class="btn gold" onclick="App.hzOpenSave()">Save opening stock</button></div>');
+  function f(k) { return '<label class="f"><span>' + HZ_K[k].name + (k === 'cash' ? ' (₹)' : ' (' + hzUnit(hzMetal(k)) + ')') + '</span><input id="hzo_' + k + '" inputmode="decimal" autocomplete="off" value="' + (num(s[k]) ? esc(s[k]) : '') + '" placeholder="0"></label>'; }
+  openModal('<h3>Opening stock · Stock Hisab</h3><p class="muted" style="font-size:13px">Your balance at the start of this date. Bills and entries from this date on are counted by themselves, and every next day takes its B/F from the day before.</p><label class="f"><span>Hisab starts on</span><input type="date" id="hzo_from" value="' + (hzFrom() || hzDay0()) + '"></label><div class="row"><label class="f"><span>Silver &amp; Rupu unit</span><select id="hzo_us">' + ['g', 'kg'].map(function (u) { return '<option' + (hzUnit('silver') === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label><label class="f"><span>Gold &amp; Kaccha unit</span><select id="hzo_ug">' + ['mg', 'g'].map(function (u) { return '<option' + (hzUnit('gold') === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label></div><p class="muted" style="font-size:12px;margin-top:0">Bill weights are changed into these units by themselves (bill 3.1 g = 3100 mg). Type the opening and your own lines in these units, like your Excel.</p><div class="btns" style="margin:0 0 12px"><button class="btn" onclick="App.hzFill()">Fill from app stock</button></div><div class="row">' + f('silver') + f('rupu') + '</div><div class="row">' + f('cash') + f('gold') + '</div><div class="row">' + f('kaccha') + '<span></span></div><div class="btns"><button class="btn gold" onclick="App.hzOpenSave()">Save opening stock</button></div>');
 }
 function hzFill() {
   var d = $('hzo_from').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Pick the start date first'); return; }
   var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2] - 1), prev = x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
   var c = compute(prev), st = c.stock;
   var v = { silver: st.silver.close + st.sili.close + st.bs.close, rupu: st.rupa.close, cash: c.cash.close, gold: st.gold.close + st.coin.close, kaccha: st.kaccha.close };
-  HZ.forEach(function (h) { $('hzo_' + h.k).value = r3(v[h.k]); });
+  var keep = D.settings.hisabUnits; D.settings.hisabUnits = { silver: $('hzo_us').value, gold: $('hzo_ug').value };
+  HZ.forEach(function (h) { $('hzo_' + h.k).value = r3(hzConv(h.k, v[h.k])); });
+  D.settings.hisabUnits = keep;
   toast('Filled with app stock at the end of ' + fd(prev));
 }
 function hzOpenSave() {
   var d = $('hzo_from').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Pick the start date'); return; }
   var o = {}; HZ.forEach(function (c) { o[c.k] = r3(num($('hzo_' + c.k).value)); });
-  D.settings.hisabOpening = o; D.settings.hisabFrom = d; save(); closeModal(); hzRender(); toast('Opening stock saved');
+  D.settings.hisabOpening = o; D.settings.hisabFrom = d; D.settings.hisabUnits = { silver: $('hzo_us').value, gold: $('hzo_ug').value }; save(); closeModal(); hzRender(); toast('Opening stock saved');
 }
 function hzDay(n) {
   var p = hzDay0().split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n);
