@@ -1542,9 +1542,9 @@ function moveDates() {
   var f = $('mv_from').value, t = $('mv_to').value, n = $('mv_new').value;
   if (!f || !t || !n || f > t) { toast('Choose From, To and New date'); return; }
   function inr0(x) { return x.date >= f && x.date <= t && x.date !== n; }
-  var bs = D.bills.filter(inr0), es = D.entries.filter(inr0), ss = (D.sauda || []).filter(inr0);
+  var bs = D.bills.filter(inr0), es = D.entries.filter(inr0), ss = (D.sauda || []).filter(inr0).concat((D.hisab || []).filter(inr0));
   if (!bs.length && !es.length && !ss.length) { toast('Nothing between ' + fd(f) + ' and ' + fd(t)); return; }
-  if (!confirm('Move to ' + fd(n) + ':\n' + bs.length + ' bills, ' + es.length + ' entries, ' + ss.length + ' sauda\n(from ' + fd(f) + ' to ' + fd(t) + ')\n\nA backup file is saved first. Continue?')) return;
+  if (!confirm('Move to ' + fd(n) + ':\n' + bs.length + ' bills, ' + es.length + ' entries, ' + ss.length + ' sauda / hisab\n(from ' + fd(f) + ' to ' + fd(t) + ')\n\nA backup file is saved first. Continue?')) return;
   var snap = JSON.stringify(D);
   try { localStorage.setItem('bb-undo-move', snap); } catch (e) {}
   exportJson();
