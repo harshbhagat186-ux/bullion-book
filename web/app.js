@@ -1323,21 +1323,22 @@ function hzConv(k, q) { if (k === 'cash') return q; var m = hzMetal(k); return r
 /* Every Hisab line: typed here (src m) + automatic from bills (b) and Received / Given / Cash / Stock entries (e). */
 function hzRows() {
   var from = hzFrom(), rows = [];
-  function add(r) { if (r.q > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!from || r.date >= from)) rows.push(r); }
-  hzList().forEach(function (e) { add({ date: e.date, k: e.k, s: e.s, q: num(e.q), n: e.n || '', src: 'm', id: e.id, t: hzTime(e.ts), ts: e.ts || 0 }); });
+  var rs = num(D.settings.hisabResetAt);
+  function add(r) { if (rs && (r.c || 0) < rs) return; if (r.q > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!from || r.date >= from)) rows.push(r); }
+  hzList().forEach(function (e) { add({ date: e.date, k: e.k, s: e.s, q: num(e.q), n: e.n || '', src: 'm', c: e.ts || 0, id: e.id, t: hzTime(e.ts), ts: e.ts || 0 }); });
   D.bills.forEach(function (b) {
     var who = (b.partyName || 'Cash') + (b.no ? ' · ' + b.no : '');
     (b.lines || []).forEach(function (l) {
       var k = HZ_MAP[l.item]; if (!k) return;
-      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: hzConv(k, num(l.weight)), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', id: b.id, t: b.time || '', ts: 0 });
+      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: hzConv(k, num(l.weight)), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
     });
-    if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', id: b.id, t: b.time || '', ts: 0 });
+    if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
   });
   D.entries.forEach(function (e) {
     if (!/^(recv|pay|cashin|cashout|stockin|stockout)$/.test(e.kind)) return;
     var k = e.item === 'cash' ? 'cash' : HZ_MAP[e.item]; if (!k) return;
     var dirIn = e.kind === 'recv' || e.kind === 'cashin' || e.kind === 'stockin';
-    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : hzConv(k, num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', id: e.id, t: e.time || '', ts: 0 });
+    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : hzConv(k, num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', c: Date.parse(e.createdAt) || 0, id: e.id, t: e.time || '', ts: 0 });
   });
   return rows;
 }
@@ -1346,6 +1347,21 @@ function hzOpeningAt(day, rows) {
   HZ.forEach(function (c) { o[c.k] = num(s[c.k]); });
   (rows || hzRows()).forEach(function (r) { if (r.date < day) o[r.k] += r.s === 'in' ? r.q : -r.q; });
   return o;
+}
+/* Reset: Stock Hisab page only starts empty from now (B/F 0). Bills, entries, Baki/Jama are NOT touched; Undo brings the page back. */
+function hzReset() {
+  if (!confirm('Reset Stock Hisab?\n\nThis page becomes empty from now (B/F 0). Bills, Baki/Jama and stock are NOT deleted.\nYou can Undo.')) return;
+  var S = D.settings;
+  S.hisabUndo = { d: today(), at: S.hisabResetAt || 0, from: S.hisabFrom || '', open: JSON.parse(JSON.stringify(S.hisabOpening || {})) };
+  S.hisabResetAt = Date.now(); S.hisabFrom = today();
+  S.hisabOpening = { silver: 0, rupu: 0, cash: 0, gold: 0, kaccha: 0 };
+  save(); toast('Stock Hisab reset'); show();
+}
+function hzUndoReset() {
+  var S = D.settings, u = S.hisabUndo; if (!u) return;
+  if (!confirm('Undo the Stock Hisab reset?')) return;
+  S.hisabResetAt = u.at; S.hisabFrom = u.from; S.hisabOpening = u.open; delete S.hisabUndo;
+  save(); toast('Reset undone'); show();
 }
 function hzById(id) { return hzList().filter(function (e) { return e.id === id; })[0]; }
 V.hisab = function () {
@@ -1362,7 +1378,7 @@ V.hisab = function () {
   topAction('Opening stock', hzOpening);
   function g(j) { return j % 2 ? '' : ' class="g"'; }
   function unit(c) { return c.k === 'cash' ? '' : ' <small>(' + hzUnit(hzMetal(c.k)) + ')</small>'; }
-  var h = '<div class="hdate"><button class="btn" onclick="App.hzDay(-1)" aria-label="Previous day">&#8249;</button><input type="date" id="hz_d" value="' + day + '" onchange="App.hzSetDate(this.value)"><button class="btn" onclick="App.hzDay(1)" aria-label="Next day">&#8250;</button>' + (day !== today() ? '<button class="btn" onclick="App.hzSetDate(\'\')">Today</button>' : '<span class="muted">Today</span>') + '</div>';
+  var h = (D.settings.hisabUndo ? '<div class="card" style="padding:8px 14px;display:flex;gap:10px;align-items:center"><span class="muted" style="flex:1">Hisab was reset on ' + fd(D.settings.hisabUndo.d) + '. Bills and Baki/Jama are not changed.</span><button class="btn small" onclick="App.hzUndoReset()">Undo reset</button></div>' : '') + '<div class="hdate"><button class="btn" onclick="App.hzDay(-1)" aria-label="Previous day">&#8249;</button><input type="date" id="hz_d" value="' + day + '" onchange="App.hzSetDate(this.value)"><button class="btn" onclick="App.hzDay(1)" aria-label="Next day">&#8250;</button>' + (day !== today() ? '<button class="btn" onclick="App.hzSetDate(\'\')">Today</button>' : '<span class="muted">Today</span>') + '<span style="flex:1"></span><button class="btn small red" onclick="App.hzReset()">Reset</button></div>';
   if (day < hzFrom()) h += '<div class="card muted">Hisab starts on <b>' + fd(hzFrom()) + '</b>. To start earlier, change the date in <b>Opening stock</b>.</div>';
   else if (!hzList().length && !HZ.some(function (c) { return num((D.settings.hisabOpening || {})[c.k]); })) h += '<div class="card"><b>Start here:</b> tap <b>Opening stock</b> at the top and enter your balance once (or tap <b>Fill from app stock</b> there). Bills and Received / Given / Cash / Stock entries show here by themselves. You can also type extra Buy / Sell in the <b>+</b> boxes.</div>';
   h += '<div class="grid" style="margin-bottom:12px">' + HZ.map(function (c) {
@@ -1674,6 +1690,7 @@ window.App = {
   addUser: function () { var e = $('u_e').value, p = $('u_p').value; toast('Adding…'); Cloud.addUser(e, p, function (err) { if (err) toast(err); else { toast('Login added: ' + e); show(); } }); },
   removeUser: function (e) { if (!confirm('Remove ' + e + '? They will not be able to open the shop any more.')) return; Cloud.removeUser(e, function (err) { toast(err || 'Removed'); show(); }); },
   resetUser: function (e) { Cloud.resetPassword(e, function (err) { toast(err || 'Password reset email sent to ' + e); }); },
+  hzReset: hzReset, hzUndoReset: hzUndoReset,
   moveDates: moveDates, undoMove: undoMove,
   exportXlsx: exportXlsx, exportJson: exportJson, importJson: importJson, wipe: wipe,
   hzDay: hzDay, hzSetDate: hzSetDate, hzOpening: hzOpening, hzOpenSave: hzOpenSave, hzFill: hzFill, hzSave: hzSave, hzSwap: hzSwap, hzDel: hzDel,
