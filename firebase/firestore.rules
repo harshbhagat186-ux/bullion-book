@@ -23,11 +23,11 @@ service cloud.firestore {
     match /shops/main/meta/state {
       allow read, write: if allowed();
     }
-    // bills, entries, parties, sauda
+    // bills, entries, parties, sauda, stock hisab
     match /shops/main/records/{id} {
       allow read: if allowed();
       allow create, update: if allowed()
-        && request.resource.data.k in ['bill', 'entry', 'party', 'sauda']
+        && request.resource.data.k in ['bill', 'entry', 'party', 'sauda', 'hisab']
         && request.resource.data.by == request.auth.token.email;
       allow delete: if allowed();
     }
