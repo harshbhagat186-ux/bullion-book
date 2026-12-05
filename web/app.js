@@ -163,12 +163,12 @@ function lineCalc(l) {
   l.amount = (l.back ? -1 : 1) * (Math.round(base * l.rate / ratePer(metal)) + l.mj);
   return l;
 }
-/* v5.5 Difference: cash amount per item, aana hai (party gives us, +) / jaana hai (we give party, -) */
+/* v5.5 Difference: cash amount per item, In (party gives us, +) / Out (we give party, -) */
 function diffOf(l) { var a = Math.round(num(l.df)); return a > 0 ? (l.dfd === 'out' ? -a : a) : 0; }
-function diffText(l) { var v = diffOf(l); return v ? 'Diff ' + (v > 0 ? 'aana' : 'jaana') + ' \u20b9' + inr(Math.abs(v)) + (l.dfn ? ' (' + l.dfn + ')' : '') : ''; }
+function diffText(l) { var v = diffOf(l); return v ? 'Diff ' + (v > 0 ? 'In' : 'Out') + ' \u20b9' + inr(Math.abs(v)) + (l.dfn ? ' (' + l.dfn + ')' : '') : ''; }
 function billDiff(b) { var o = { inn: 0, out: 0 }; b.lines.forEach(function (l) { var v = diffOf(l); if (v > 0) o.inn += v; else o.out -= v; }); return o; }
 function diffSign(b, v) { return (v > 0) === (b.type === 'sell') ? '+ ' : '\u2212 '; }
-function diffRowsHtml(b, row) { var d = billDiff(b), h = ''; if (d.inn) h += row('Difference (aana hai)', diffSign(b, 1) + inr(d.inn)); if (d.out) h += row('Difference (jaana hai)', diffSign(b, -1) + inr(d.out)); return h; }
+function diffRowsHtml(b, row) { var d = billDiff(b), h = ''; if (d.inn) h += row('Difference In', diffSign(b, 1) + inr(d.inn)); if (d.out) h += row('Difference Out', diffSign(b, -1) + inr(d.out)); return h; }
 function lineDir(b, l) { return l.back ? (b.type === 'buy' ? 'sell' : 'buy') : b.type; }
 function lineName(b, l) {
   var d = lineDir(b, l);
@@ -250,7 +250,7 @@ function compute(upto, day) {
   var O = day ? {} : D.opening;
   var st = {}, cash = { open: num(O.cash), in: 0, out: 0 }, bank = { open: num(O.bank), in: 0, out: 0 };
   ALL_KEYS.forEach(function (k) {
-    st[k] = { open: num(O[k]), openFine: ITEMS[k].touch ? num(O[k + 'Fine']) : num(O[k]), buy: 0, sell: 0, buyFine: 0, sellFine: 0, adjIn: 0, adjOut: 0, adjInFine: 0, adjOutFine: 0 };
+    st[k] = { open: num(O[k]), openFine: ITEMS[k].touch ? num(O[k + 'Fine']) : num(O[k]), buy: 0, sell: 0, buyFine: 0, sellFine: 0, adOut: 0, adjOut: 0, adOutFine: 0, adjOutFine: 0 };
   });
   var pb = {}, from = day || '';
   if (day) upto = day;
@@ -283,14 +283,14 @@ function compute(upto, day) {
       if (e.item === 'cash') money2(e.mode, dirIn ? 'in' : 'out', q);
       else if (!old) {
         var s = st[e.item];
-        if (dirIn) { s.adjIn += num(e.weight); s.adjInFine += q; } else { s.adjOut += num(e.weight); s.adjOutFine += q; }
+        if (dirIn) { s.adOut += num(e.weight); s.adOutFine += q; } else { s.adjOut += num(e.weight); s.adjOutFine += q; }
       }
     }
   });
   ALL_KEYS.forEach(function (k) {
     var s = st[k];
-    s.close = r3(s.open + s.buy - s.sell + s.adjIn - s.adjOut);
-    s.closeFine = r3(s.openFine + s.buyFine - s.sellFine + s.adjInFine - s.adjOutFine);
+    s.close = r3(s.open + s.buy - s.sell + s.adOut - s.adjOut);
+    s.closeFine = r3(s.openFine + s.buyFine - s.sellFine + s.adOutFine - s.adjOutFine);
   });
   cash.close = cash.open + cash.in - cash.out;
   bank.close = bank.open + bank.in - bank.out;
@@ -478,7 +478,7 @@ function lineForm(l, i) {
   var h = '<div class="line ' + (l.ex ? 'back' : d) + '" id="ln' + i + '"><div class="hd"><b>' + (l.ex ? (d === 'sell' ? 'Given to party (exchange)' : 'Taken from party (exchange)') : (F.lines.length > 1 ? 'Item ' + (i + 1) : 'Item')) + '</b><div class="hdr"><div class="seg bs ld"><button class="sell' + (d === 'sell' ? ' on' : '') + '" onclick="App.lineDir(' + i + ',\'sell\')">SELL</button><button class="buy' + (d === 'buy' ? ' on' : '') + '" onclick="App.lineDir(' + i + ',\'buy\')">BUY</button></div>' + (F.lines.length > 1 ? '<button class="btn small red" onclick="App.delLine(' + i + ')">Remove</button>' : '') + '</div></div>';
   h += '<div class="chips">' + ITEM_KEYS.map(function (k) { return '<button class="' + (k === l.item ? 'on' : '') + '" onclick="App.lineItem(' + i + ',\'' + k + '\')">' + ITEMS[k].name + '</button>'; }).join('') + '</div>';
   var dfo = l.dfd === 'out';
-  h += '<div class="row dfrow"><label class="f"><span>Difference (₹) <small>cash</small></span><input type="number" step="any" inputmode="decimal" data-i="' + i + '" data-k="df" value="' + esc(l.df || '') + '" oninput="App.lineIn(this)"></label><div class="f"><span>Difference is</span><div class="seg dfseg"><button class="' + (!dfo ? 'on in' : '') + '" onclick="App.lineDfd(' + i + ',\'in\')">Aana hai</button><button class="' + (dfo ? 'on out' : '') + '" onclick="App.lineDfd(' + i + ',\'out\')">Jaana hai</button></div></div><label class="f"><span>Note <small>difference</small></span><input data-i="' + i + '" data-k="dfn" value="' + esc(l.dfn || '') + '" placeholder="e.g. touch kam" oninput="App.lineIn(this)"></label></div>';
+  h += '<div class="row dfrow"><label class="f"><span>Difference (₹) <small>cash</small></span><input type="number" step="any" inputmode="decimal" data-i="' + i + '" data-k="df" value="' + esc(l.df || '') + '" oninput="App.lineIn(this)"></label><div class="f"><span>Difference is</span><div class="seg dfseg"><button class="' + (!dfo ? 'on in' : '') + '" onclick="App.lineDfd(' + i + ',\'in\')">In</button><button class="' + (dfo ? 'on out' : '') + '" onclick="App.lineDfd(' + i + ',\'out\')">Out</button></div></div><label class="f"><span>Note <small>difference</small></span><input data-i="' + i + '" data-k="dfn" value="' + esc(l.dfn || '') + '" placeholder="e.g. touch kam" oninput="App.lineIn(this)"></label></div>';
   h += '<div class="row"><label class="f"><span>Weight (' + unitOf(m) + ')</span><input class="bigin" type="number" step="any" inputmode="decimal" data-i="' + i + '" data-k="weight" value="' + esc(l.weight) + '" oninput="App.lineIn(this)"></label>';
   if (it.touch || it.optTouch) h += '<label class="f"><span>Touch %' + (it.touch ? '' : ' <small>blank = 100</small>') + '</span><input class="bigin" type="number" step="any" inputmode="decimal" data-i="' + i + '" data-k="touch" value="' + esc(it.touch || num(l.touch) < 100 ? l.touch : '') + '" oninput="App.lineIn(this)"></label>';
   h += '</div><div class="row"><label class="f"><span>Rate ' + rateLbl(m) + (l.ex ? ' <small>(blank if free)</small>' : '') + '</span><input class="bigin" type="number" step="any" inputmode="decimal" data-i="' + i + '" data-k="rate" value="' + esc(l.rate) + '" oninput="App.lineIn(this)"></label>';
@@ -829,7 +829,7 @@ function billText(b, W) {
   }
   if (b.roundOff) L.push(lr('Round off', b.roundOff.toFixed(2), W));
   if (billMixed(b)) { var sp3 = billSplit(b); L.push(lr('Sold', inr(sp3.sold), W)); L.push(lr('Bought', inr(sp3.bought), W)); }
-  (function () { var d = billDiff(b); if (d.inn) L.push(lr('Diff. aana hai', diffSign(b, 1).replace('\u2212', '-') + inr(d.inn), W)); if (d.out) L.push(lr('Diff. jaana hai', diffSign(b, -1).replace('\u2212', '-') + inr(d.out), W)); })();
+  (function () { var d = billDiff(b); if (d.inn) L.push(lr('Diff. In', diffSign(b, 1).replace('\u2212', '-') + inr(d.inn), W)); if (d.out) L.push(lr('Diff. Out', diffSign(b, -1).replace('\u2212', '-') + inr(d.out), W)); })();
   L.push({ t: lr(billMixed(b) ? (b.type === 'sell' ? 'TOTAL(party pays)' : 'TOTAL (we pay)') : 'TOTAL', 'Rs.' + inr(b.total), W), b: 1 });
   L.push(lr((b.type === 'sell' ? 'Received' : 'Paid') + (b.rtgs ? ' RTGS' : ''), inr(b.rtgs ? b.total : b.paid), W));
   if (Math.abs(b.due) >= 1) L.push({ t: lr('Balance', inr(b.due), W), b: 1 });
@@ -851,7 +851,7 @@ function shareBill(id) {
   b.lines.forEach(function (l) { var it = ITEMS[l.item]; t += lineName(b, l) + (lineNote(l, b) ? ' [' + lineNote(l, b) + ']' : '') + ': ' + w(l.weight, it.metal) + (it.touch || l.touch < 100 ? ' @' + l.touch + '% = ' + w(l.fine, it.metal) + ' fine' : '') + ' x ' + inr(l.rate) + ' = Rs.' + inr(l.amount) + '\n'; });
   if (b.gstOn) t += 'GST ' + b.gstRate + '%: Rs.' + inr(b.cgst + b.sgst + b.igst, 2) + '\n';
   if (billMixed(b)) { var sp4 = billSplit(b); t += 'Sold: Rs.' + inr(sp4.sold) + '\nBought: Rs.' + inr(sp4.bought) + '\n'; }
-  (function () { var d = billDiff(b); if (d.inn) t += 'Difference aana hai: Rs.' + inr(d.inn) + '\n'; if (d.out) t += 'Difference jaana hai: Rs.' + inr(d.out) + '\n'; })();
+  (function () { var d = billDiff(b); if (d.inn) t += 'Difference In: Rs.' + inr(d.inn) + '\n'; if (d.out) t += 'Difference Out: Rs.' + inr(d.out) + '\n'; })();
   t += 'Total' + (billMixed(b) ? (b.type === 'sell' ? ' (party pays)' : ' (we pay)') : '') + ': Rs.' + inr(b.total) + '\n' + (b.type === 'sell' ? 'Received' : 'Paid') + (b.rtgs ? ' (RTGS)' : '') + ': Rs.' + inr(b.rtgs ? b.total : b.paid);
   if (Math.abs(b.due) >= 1) t += '\nBalance: Rs.' + inr(b.due);
   shareText(t);
@@ -1087,7 +1087,7 @@ V.stock = function () {
   h += '<div class="card"><h2>Today\'s stock statement <small class="muted" style="font-weight:400">(starts at 0 every day · old days: More → Day Book)</small></h2><div class="tw"><table class="t"><thead><tr><th>Item</th><th class="n">Opening</th><th class="n">Buy</th><th class="n">Sell</th><th class="n">Adj in</th><th class="n">Adj out</th><th class="n">Closing</th><th class="n">Fine</th></tr></thead><tbody>';
   shownKeys().forEach(function (k) {
     var s = c.stock[k], it = ITEMS[k];
-    h += '<tr class="click" onclick="App.go(\'registers\',\'' + k + '\')"><td>' + it.name + '<br><small class="muted">' + unitOf(it.metal) + (D.settings.stockItems[k] ? '' : ' · not counted') + '</small></td><td class="n">' + w(s.open) + '</td><td class="n jama">' + w(s.buy) + '</td><td class="n baki">' + w(s.sell) + '</td><td class="n">' + w(s.adjIn) + '</td><td class="n">' + w(s.adjOut) + '</td><td class="n"><b>' + w(s.close) + '</b></td><td class="n">' + (it.touch ? w(s.closeFine) : '') + '</td></tr>';
+    h += '<tr class="click" onclick="App.go(\'registers\',\'' + k + '\')"><td>' + it.name + '<br><small class="muted">' + unitOf(it.metal) + (D.settings.stockItems[k] ? '' : ' · not counted') + '</small></td><td class="n">' + w(s.open) + '</td><td class="n jama">' + w(s.buy) + '</td><td class="n baki">' + w(s.sell) + '</td><td class="n">' + w(s.adOut) + '</td><td class="n">' + w(s.adjOut) + '</td><td class="n"><b>' + w(s.close) + '</b></td><td class="n">' + (it.touch ? w(s.closeFine) : '') + '</td></tr>';
   });
   h += '</tbody></table></div></div>';
   /* v4.1: also show the full running total (all days) */
@@ -1150,7 +1150,7 @@ function dayData(d) {
   bills.forEach(function (b) { var x = billSplit(b); sold += x.sold; bought += x.bought; if (b.type === 'sell') recd += b.paid; else paid += b.paid; });
   var rows = shownKeys().map(function (k) {
     var p = prev.stock[k], c = cur.stock[k];
-    return { k: k, open: p.close, buy: r3(c.buy - p.buy), sell: r3(c.sell - p.sell), inn: r3(c.adjIn - p.adjIn), out: r3(c.adjOut - p.adjOut), close: c.close, fine: c.closeFine };
+    return { k: k, open: p.close, buy: r3(c.buy - p.buy), sell: r3(c.sell - p.sell), inn: r3(c.adOut - p.adOut), out: r3(c.adjOut - p.adjOut), close: c.close, fine: c.closeFine };
   });
   var cash = { open: prev.cash.close, in: cur.cash.in - prev.cash.in, out: cur.cash.out - prev.cash.out, close: cur.cash.close };
   var diffs = [], dIn = 0, dOut = 0;
@@ -1168,8 +1168,8 @@ V.daybook = function () {
   h += '</tbody></table></div></div>';
   h += '<div class="card"><h2>Bills</h2>' + billList(X.bills.slice().sort(byNewest)) + '</div>';
   if (X.diffs.length) {
-    h += '<div class="card"><h2>Difference (cash)</h2><div class="grid" style="margin-bottom:8px">' + tile('Aana hai', '<span class="baki">' + money(X.dIn) + '</span>', 'to receive') + tile('Jaana hai', '<span class="jama">' + money(X.dOut) + '</span>', 'to give') + tile('Net', money(Math.abs(X.dIn - X.dOut)), X.dIn - X.dOut > 0 ? 'aana hai' : X.dIn - X.dOut < 0 ? 'jaana hai' : '') + '</div>';
-    h += '<div class="list">' + X.diffs.map(function (x) { return '<div class="it click" onclick="App.go(\'bill\',\'' + x.b.id + '\')"><div class="l"><b>' + esc(x.b.no) + ' · ' + esc(x.b.partyName || 'Cash') + '</b><small>' + lineName(x.b, x.l) + (x.l.dfn ? ' · ' + esc(x.l.dfn) : '') + '</small></div><div class="r ' + (x.v > 0 ? 'baki' : 'jama') + '">' + (x.v > 0 ? 'Aana ' : 'Jaana ') + money(Math.abs(x.v)) + '</div></div>'; }).join('') + '</div></div>';
+    h += '<div class="card"><h2>Difference (cash)</h2><div class="grid" style="margin-bottom:8px">' + tile('In', '<span class="baki">' + money(X.dIn) + '</span>', 'to receive') + tile('Out', '<span class="jama">' + money(X.dOut) + '</span>', 'to give') + tile('Net', money(Math.abs(X.dIn - X.dOut)), X.dIn - X.dOut > 0 ? 'In' : X.dIn - X.dOut < 0 ? 'Out' : '') + '</div>';
+    h += '<div class="list">' + X.diffs.map(function (x) { return '<div class="it click" onclick="App.go(\'bill\',\'' + x.b.id + '\')"><div class="l"><b>' + esc(x.b.no) + ' · ' + esc(x.b.partyName || 'Cash') + '</b><small>' + lineName(x.b, x.l) + (x.l.dfn ? ' · ' + esc(x.l.dfn) : '') + '</small></div><div class="r ' + (x.v > 0 ? 'baki' : 'jama') + '">' + (x.v > 0 ? 'In ' : 'Out ') + money(Math.abs(x.v)) + '</div></div>'; }).join('') + '</div></div>';
   }
   h += '<div class="card"><h2>Other entries</h2>' + (X.ents.length ? '<div class="list">' + X.ents.map(function (e) { var a = acctOfItem(e.item); return '<div class="it click" onclick="App.go(\'entry\',{id:\'' + e.id + '\'})"><div class="l"><b>' + KIND[e.kind].short + (e.partyId ? ' · ' + esc((partyById(e.partyId) || {}).name) : '') + '</b><small>' + (e.item === 'cash' ? 'Cash' : ITEMS[e.item].name) + (e.note ? ' · ' + esc(e.note) : '') + '</small></div><div class="r">' + fmtAcct(a, e.qty) + '</div></div>'; }).join('') + '</div>' : '<div class="empty">None</div>') + '</div>';
   h += '<div class="btns"><button class="btn gold" onclick="App.waDay()">Send on WhatsApp</button><button class="btn" onclick="App.printDay()">Print day report</button></div>';
@@ -1179,7 +1179,7 @@ function dayText(d) {
   var X = dayData(d), S = D.settings, t = '*' + S.shopName + '*\n*Day report ' + fd(d) + '*\n\n';
   t += 'Sales: Rs.' + inr(X.sold) + ' (recd Rs.' + inr(X.recd) + ')\nPurchases: Rs.' + inr(X.bought) + ' (paid Rs.' + inr(X.paid) + ')\n';
   if (X.bills.length) { t += '\n*Bills*\n'; X.bills.forEach(function (b) { t += (billMixed(b) ? 'Sale+Buy ' : b.type === 'sell' ? 'Sale ' : 'Buy ') + b.no + ' ' + (b.partyName || 'Cash') + ': ' + b.lines.map(function (l) { return (l.dir ? (lineDir(b, l) === 'sell' ? 'Sell ' : 'Buy ') : '') + ITEMS[l.item].short + ' ' + w(l.weight) + ' @' + inr(l.rate); }).join(', ') + ' = Rs.' + inr(b.total) + '\n'; }); }
-  if (X.diffs.length) { t += '\n*Difference (cash)*\n'; X.diffs.forEach(function (x) { t += x.b.no + ' ' + (x.b.partyName || 'Cash') + ': ' + (x.v > 0 ? 'aana hai' : 'jaana hai') + ' Rs.' + inr(Math.abs(x.v)) + (x.l.dfn ? ' (' + x.l.dfn + ')' : '') + '\n'; }); t += 'Total aana hai Rs.' + inr(X.dIn) + ', jaana hai Rs.' + inr(X.dOut) + '\n'; }
+  if (X.diffs.length) { t += '\n*Difference (cash)*\n'; X.diffs.forEach(function (x) { t += x.b.no + ' ' + (x.b.partyName || 'Cash') + ': ' + (x.v > 0 ? 'In' : 'Out') + ' Rs.' + inr(Math.abs(x.v)) + (x.l.dfn ? ' (' + x.l.dfn + ')' : '') + '\n'; }); t += 'Total In Rs.' + inr(X.dIn) + ', Out Rs.' + inr(X.dOut) + '\n'; }
   if (X.ents.length) { t += '\n*Other entries*\n'; X.ents.forEach(function (e) { t += KIND[e.kind].short + (e.partyId ? ' ' + ((partyById(e.partyId) || {}).name || '') : '') + ': ' + fmtAcct(acctOfItem(e.item), e.qty).replace(/<[^>]*>/g, '').replace('₹', 'Rs.') + (e.note ? ' (' + e.note + ')' : '') + '\n'; }); }
   t += '\n*Stock (opening > closing)*\n';
   X.rows.forEach(function (r) { var it = ITEMS[r.k]; if (Math.abs(r.open) < 0.0005 && Math.abs(r.close) < 0.0005 && !r.buy && !r.sell) return; t += it.name + ': ' + w(r.open) + ' > ' + w(r.close, it.metal) + (r.buy ? ' | buy ' + w(r.buy) : '') + (r.sell ? ' | sell ' + w(r.sell) : '') + (it.touch ? ' | fine ' + w(r.fine) : '') + '\n'; });
@@ -1197,7 +1197,7 @@ function printDay() {
   var h = '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}body{font-family:Arial;font-size:12px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #777;padding:4px 6px}th{background:#f1e7cf}.r{text-align:right}</style></head><body><h2 style="margin:0">' + esc(S.shopName) + '</h2><h3>Day report ' + fd(d) + '</h3>';
   h += '<table><tr><th>Time</th><th>No</th><th>Type</th><th>Party</th><th>Items</th><th class="r">Total</th><th class="r">Recd/Paid</th></tr>';
   X.bills.forEach(function (b) { h += '<tr><td>' + esc(b.time) + '</td><td>' + esc(b.no) + '</td><td>' + billKind(b) + '</td><td>' + esc(b.partyName || 'Cash') + '</td><td>' + b.lines.map(function (l) { return (l.dir ? (lineDir(b, l) === 'sell' ? 'Sell ' : 'Buy ') : '') + ITEMS[l.item].short + ' ' + w(l.weight) + ' @' + inr(l.rate); }).join('<br>') + '</td><td class="r">' + inr(b.total) + '</td><td class="r">' + inr(b.paid) + '</td></tr>'; });
-  if (X.diffs.length) { h += '</table><table><tr><th>Bill</th><th>Party</th><th>Item</th><th>Note</th><th class="r">Aana hai</th><th class="r">Jaana hai</th></tr>'; X.diffs.forEach(function (x) { h += '<tr><td>' + esc(x.b.no) + '</td><td>' + esc(x.b.partyName || 'Cash') + '</td><td>' + lineName(x.b, x.l) + '</td><td>' + esc(x.l.dfn || '') + '</td><td class="r">' + (x.v > 0 ? inr(x.v) : '') + '</td><td class="r">' + (x.v < 0 ? inr(-x.v) : '') + '</td></tr>'; }); h += '<tr><th colspan="4">Total difference</th><th class="r">' + inr(X.dIn) + '</th><th class="r">' + inr(X.dOut) + '</th></tr>'; }
+  if (X.diffs.length) { h += '</table><table><tr><th>Bill</th><th>Party</th><th>Item</th><th>Note</th><th class="r">In</th><th class="r">Out</th></tr>'; X.diffs.forEach(function (x) { h += '<tr><td>' + esc(x.b.no) + '</td><td>' + esc(x.b.partyName || 'Cash') + '</td><td>' + lineName(x.b, x.l) + '</td><td>' + esc(x.l.dfn || '') + '</td><td class="r">' + (x.v > 0 ? inr(x.v) : '') + '</td><td class="r">' + (x.v < 0 ? inr(-x.v) : '') + '</td></tr>'; }); h += '<tr><th colspan="4">Total difference</th><th class="r">' + inr(X.dIn) + '</th><th class="r">' + inr(X.dOut) + '</th></tr>'; }
   h += '</table><table><tr><th>Item</th><th class="r">Opening</th><th class="r">Buy</th><th class="r">Sell</th><th class="r">In</th><th class="r">Out</th><th class="r">Closing</th><th class="r">Fine</th></tr>';
   X.rows.forEach(function (r) { var it = ITEMS[r.k]; h += '<tr><td>' + it.name + '</td><td class="r">' + w(r.open) + '</td><td class="r">' + w(r.buy) + '</td><td class="r">' + w(r.sell) + '</td><td class="r">' + w(r.inn) + '</td><td class="r">' + w(r.out) + '</td><td class="r">' + w(r.close, it.metal) + '</td><td class="r">' + (it.touch ? w(r.fine) : '') + '</td></tr>'; });
   h += '<tr><td>Cash</td><td class="r">' + inr(X.cash.open) + '</td><td></td><td></td><td class="r">' + inr(X.cash.in) + '</td><td class="r">' + inr(X.cash.out) + '</td><td class="r">' + inr(X.cash.close) + '</td><td></td></tr></table></body></html>';
@@ -1427,7 +1427,7 @@ function exportXlsx() {
   }
   if (shownKeys()[0] === 'bs') sheetFor('bs', 'Buy Sell'); sheetFor('silver', 'Silver'); sheetFor('sili', 'Silver Sili 999'); sheetFor('rupa', 'Silver Rupa');
   var st = [['Item', 'Unit', 'Opening', 'Buy', 'Sell', 'Adj In', 'Adj Out', 'Closing', 'Closing Fine']];
-  shownKeys().forEach(function (k) { var s = c.stock[k]; st.push([ITEMS[k].name, unitOf(ITEMS[k].metal), s.open, r3(s.buy), r3(s.sell), r3(s.adjIn), r3(s.adjOut), s.close, s.closeFine]); });
+  shownKeys().forEach(function (k) { var s = c.stock[k]; st.push([ITEMS[k].name, unitOf(ITEMS[k].metal), s.open, r3(s.buy), r3(s.sell), r3(s.adOut), r3(s.adjOut), s.close, s.closeFine]); });
   st.push([]); st.push(['Cash', '', 'Opening', 'In', 'Out', '', '', 'Closing']); st.push(['Cash in hand', '₹', c.cash.open, c.cash.in, c.cash.out, '', '', c.cash.close]); 
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(st), 'Stock');
   sheetFor('gold', 'Gold'); sheetFor('kaccha', 'G.Kachha');
@@ -1437,7 +1437,7 @@ function exportXlsx() {
   D.entries.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).forEach(function (e) { bj.push([fd(e.date), KIND[e.kind].short, (partyById(e.partyId) || {}).name || '', e.item === 'cash' ? 'Cash' : ITEMS[e.item].name, e.weight || '', e.touch || '', e.qty, e.mode || '', e.note]); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(bj), 'Baki Jama');
   var bl = [['Bill No', 'Type', 'Date', 'Time', 'Party', 'Item', 'Weight', 'Touch', 'Fine', 'Rate', 'Amount', 'Difference', 'Diff note', 'Total', 'Paid/Recd', 'Mode', 'Balance', 'Note']];
-  D.bills.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }).forEach(function (b) { b.lines.forEach(function (l, i) { bl.push([b.no, l.dir ? (lineDir(b, l) === 'sell' ? 'Sale' : 'Purchase') : (b.type === 'sell' ? 'Sale' : 'Purchase'), fd(b.date), b.time, b.partyName || 'Cash', ITEMS[l.item].name, r3(l.weight), ITEMS[l.item].touch ? l.touch : '', ITEMS[l.item].touch ? r3(l.fine) : '', l.rate, l.amount, diffOf(l) ? (diffOf(l) > 0 ? 'Aana ' : 'Jaana ') + Math.abs(diffOf(l)) : '', l.dfn || ''].concat(i === 0 ? [b.total, b.paid, b.mode, b.due, b.note] : [])); }); });
+  D.bills.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }).forEach(function (b) { b.lines.forEach(function (l, i) { bl.push([b.no, l.dir ? (lineDir(b, l) === 'sell' ? 'Sale' : 'Purchase') : (b.type === 'sell' ? 'Sale' : 'Purchase'), fd(b.date), b.time, b.partyName || 'Cash', ITEMS[l.item].name, r3(l.weight), ITEMS[l.item].touch ? l.touch : '', ITEMS[l.item].touch ? r3(l.fine) : '', l.rate, l.amount, diffOf(l) ? (diffOf(l) > 0 ? 'In ' : 'Out ') + Math.abs(diffOf(l)) : '', l.dfn || ''].concat(i === 0 ? [b.total, b.paid, b.mode, b.due, b.note] : [])); }); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(bl), 'Bills');
   var sd = [['Date', 'Time', 'Metal', 'Type', 'Name', 'Kg', 'Rate', 'Amount', 'Received']];
   (D.sauda || []).slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }).forEach(function (x) { sd.push([fd(x.date), x.time, x.metal === 'gold' ? 'Gold' : 'Silver', x.type === 'buy' ? 'Buy' : 'Sell', x.name, x.qty, x.rate, x.amount, x.received ? 'Yes' : 'No']); });
