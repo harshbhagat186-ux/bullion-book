@@ -94,7 +94,7 @@ html,body{overflow-x:hidden}
 .chk input{width:22px;min-height:22px;height:22px}
 .fab{position:fixed;right:16px;bottom:84px;z-index:4;background:var(--gold);color:#fff;border:0;border-radius:28px;padding:14px 18px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 
-.big4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.big4{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
 .big4 button{border:0;border-radius:14px;padding:16px 8px;font-size:18px;font-weight:700;background:#fff;border:1px solid var(--line);color:var(--gold-d);display:flex;flex-direction:column;align-items:center;gap:2px}
 .big4 button span{font-size:24px;line-height:1}
 .big4 .sellb{background:var(--sell);border-color:var(--sell);color:#fff}
@@ -127,3 +127,4 @@ details.more summary{font-weight:600;color:var(--gold-d);cursor:pointer}
 .seg.ld{margin:0;min-width:150px}.seg.ld button{padding:8px 12px;font-size:15px}
 .line.sell{border-left:5px solid var(--sell)}.line.buy{border-left:5px solid var(--buy)}
 .dfrow{flex-wrap:wrap}.dfrow .f{min-width:0;flex:1 1 140px}.dfrow .f:last-child{flex:1 1 100%}.dfseg{margin:0}.dfseg button{padding:12px 6px;font-size:15px}.dfseg button.on.in{background:#a33}.dfseg button.on.out{background:#2c6e2c}
+.big4 button{grid-column:span 2}.big4 .sellb,.big4 .buyb{grid-column:span 3}.big4 .exb{background:#fff7e0;border-color:var(--gold-d)}

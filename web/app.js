@@ -364,6 +364,7 @@ V.home = function () {
   h += '<button class="sellb" onclick="App.newBill(\'sell\')"><span>&#8593;</span>Sell</button>';
   h += '<button class="buyb" onclick="App.newBill(\'buy\')"><span>&#8595;</span>Buy</button>';
   h += '<button onclick="App.go(\'entry\',{kind:\'recv\'})"><span>&#8601;</span>Received</button>';
+  h += '<button class="exb" onclick="App.newExchange()"><span>&#8646;</span>Exchange</button>';
   h += '<button onclick="App.go(\'entry\',{kind:\'pay\'})"><span>&#8599;</span>Given</button>';
   h += '</div>';
   h += '<div class="grid" style="margin-bottom:12px">';
@@ -454,6 +455,7 @@ V.newbill = function (id) {
   if (!F) newBillState();
   var h = '<div class="card"><label class="f"><span>Party name <small>(leave blank for cash customer)</small></span><input id="f_party" list="plist" autocomplete="off" value="' + esc(F.partyName) + '" placeholder="Type name" oninput="App.partyHint()"></label>' + partyDatalist();
   h += '<div id="f_phint" class="muted" style="font-size:12px;margin:-6px 0 0"></div></div>';
+  if (F.exch) h += '<div class="card" style="padding:10px 14px;font-size:14px"><b>Exchange</b>: Item 1 = metal taken from party (BUY), Item 2 = metal given to party (SELL). Leave rate blank for metal-to-metal; put cash in Difference In / Out.</div>';
   h += '<div id="f_lines">' + F.lines.map(lineForm).join('') + '</div>';
   h += '<div class="btns" style="margin-bottom:12px"><button class="btn small" style="flex:1" onclick="App.addLine()">+ Add one more item</button><button class="btn small" style="flex:1" onclick="App.addLine(1)">+ ' + (mainDir() === 'buy' ? 'Fine / item given to party' : 'Fine / item taken from party') + '</button></div>';
   h += '<div class="card"><div id="f_sum"></div>';
@@ -1462,6 +1464,7 @@ window.App = {
   nav: function (r) { if (r === 'newbill') { newBillState(); } nav(r); },
   go: go, back: back, closeModal: closeModal,
   rateFix: rateFix, rfCalc: rfCalc, saveRateFix: saveRateFix,
+  newExchange: function () { newBillState(); F.exch = true; F.lines = [{ item: 'silver', weight: '', touch: '', rate: '', dir: 'buy' }, { item: 'silver', weight: '', touch: '', rate: '', dir: 'sell' }]; go('newbill'); },
   newBill: function (t, item) { newBillState(); F.type = t; F.lines[0].dir = t; if (item) F.lines[0].item = item; go('newbill'); },
   newBillFor: newBillFor,
   setReg: function (o) { for (var k in o) regState[k] = o[k]; if (o.range === 'custom' && !regState.from) { regState.from = today().slice(0, 8) + '01'; regState.to = today(); } stack[stack.length - 1].a = null; show(); },
