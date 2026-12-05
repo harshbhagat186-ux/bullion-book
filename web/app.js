@@ -1113,41 +1113,69 @@ var HZ = [
   { k: 'kaccha', name: 'Gold Kaccha', inL: 'BUY', outL: 'SELL', cls: 'gold' }
 ];
 var HZ_K = {}; HZ.forEach(function (c) { HZ_K[c.k] = c; });
+var HZ_MAP = { silver: 'silver', sili: 'silver', bs: 'silver', rupa: 'rupu', gold: 'gold', coin: 'gold', kaccha: 'kaccha' };   // app item -> Hisab column
+var HZ_TAG = { sili: 1, bs: 1, coin: 1 };   // items that share a column: show their name on the entry
 var hzDate = null, hzEdit = null;
 function hzDay0() { return hzDate || today(); }
+function hzFrom() { return D.settings.hisabFrom || ''; }
 function hzList() { return (D.hisab || []).filter(function (e) { return e && HZ_K[e.k] && (e.s === 'in' || e.s === 'out') && /^\d{4}-\d{2}-\d{2}$/.test(e.date); }); }
 function hzFmt(k, n) { n = r3(n); if (k !== 'cash') return String(n); return (n < 0 ? '-' : '') + '₹' + inr(Math.abs(n), Math.abs(n) % 1 ? 2 : 0); }
-function hzOpeningAt(day) {
+function hzTime(ms) { var d = new Date(ms || 0); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+/* Every Hisab line: typed here (src m) + automatic from bills (b) and Received / Given / Cash / Stock entries (e). */
+function hzRows() {
+  var from = hzFrom(), rows = [];
+  function add(r) { if (r.q > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!from || r.date >= from)) rows.push(r); }
+  hzList().forEach(function (e) { add({ date: e.date, k: e.k, s: e.s, q: num(e.q), n: e.n || '', src: 'm', id: e.id, t: hzTime(e.ts), ts: e.ts || 0 }); });
+  D.bills.forEach(function (b) {
+    var who = (b.partyName || 'Cash') + (b.no ? ' · ' + b.no : '');
+    (b.lines || []).forEach(function (l) {
+      var k = HZ_MAP[l.item]; if (!k) return;
+      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: num(l.weight), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', id: b.id, t: b.time || '', ts: 0 });
+    });
+    if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', id: b.id, t: b.time || '', ts: 0 });
+  });
+  D.entries.forEach(function (e) {
+    if (!/^(recv|pay|cashin|cashout|stockin|stockout)$/.test(e.kind)) return;
+    var k = e.item === 'cash' ? 'cash' : HZ_MAP[e.item]; if (!k) return;
+    var dirIn = e.kind === 'recv' || e.kind === 'cashin' || e.kind === 'stockin';
+    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : (num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', id: e.id, t: e.time || '', ts: 0 });
+  });
+  return rows;
+}
+function hzOpeningAt(day, rows) {
   var o = {}, s = D.settings.hisabOpening || {};
   HZ.forEach(function (c) { o[c.k] = num(s[c.k]); });
-  hzList().forEach(function (e) { if (e.date < day) o[e.k] += e.s === 'in' ? num(e.q) : -num(e.q); });
+  (rows || hzRows()).forEach(function (r) { if (r.date < day) o[r.k] += r.s === 'in' ? r.q : -r.q; });
   return o;
 }
 function hzById(id) { return hzList().filter(function (e) { return e.id === id; })[0]; }
 V.hisab = function () {
-  var day = hzDay0(), o = hzOpeningAt(day), cols = {}, keys = [], rows = 4, tot = {};
+  if (!D.settings.hisabFrom) { var first = hzList().map(function (e) { return e.date; }).sort()[0]; D.settings.hisabFrom = first && first < today() ? first : today(); save(); }
+  var all = hzRows(), day = hzDay0(), o = hzOpeningAt(day, all), cols = {}, keys = [], rows = 4, tot = {};
   HZ.forEach(function (c) { keys.push(c.k + ':in', c.k + ':out'); cols[c.k + ':in'] = []; cols[c.k + ':out'] = []; });
-  hzList().forEach(function (e) { if (e.date === day) cols[e.k + ':' + e.s].push(e); });
+  all.forEach(function (r) { if (r.date === day) cols[r.k + ':' + r.s].push(r); });
   keys.forEach(function (k) {
     var p = k.split(':');
-    cols[k].sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+    cols[k].sort(function (a, b) { return a.t.localeCompare(b.t) || a.ts - b.ts; });
     rows = Math.max(rows, cols[k].length);
-    tot[k] = cols[k].reduce(function (s, e) { return s + num(e.q); }, 0) + (p[1] === 'in' ? o[p[0]] : 0);
+    tot[k] = cols[k].reduce(function (s, r) { return s + r.q; }, 0) + (p[1] === 'in' ? o[p[0]] : 0);
   });
   topAction('Opening stock', hzOpening);
   function g(j) { return j % 2 ? '' : ' class="g"'; }
+  function unit(c) { return c.k === 'cash' ? '' : ' <small>(' + unitOf(c.k === 'gold' || c.k === 'kaccha' ? 'gold' : 'silver') + ')</small>'; }
   var h = '<div class="hdate"><button class="btn" onclick="App.hzDay(-1)" aria-label="Previous day">&#8249;</button><input type="date" id="hz_d" value="' + day + '" onchange="App.hzSetDate(this.value)"><button class="btn" onclick="App.hzDay(1)" aria-label="Next day">&#8250;</button>' + (day !== today() ? '<button class="btn" onclick="App.hzSetDate(\'\')">Today</button>' : '<span class="muted">Today</span>') + '</div>';
-  if (!hzList().length && !HZ.some(function (c) { return o[c.k]; })) h += '<div class="card"><b>Start here:</b> tap <b>Opening stock</b> at the top and enter your balance once. Then type each Buy / Sell in the <b>+</b> boxes. Totals and balance come by themselves, and the next day starts from the last balance.</div>';
+  if (day < hzFrom()) h += '<div class="card muted">Hisab starts on <b>' + fd(hzFrom()) + '</b>. To start earlier, change the date in <b>Opening stock</b>.</div>';
+  else if (!hzList().length && !HZ.some(function (c) { return num((D.settings.hisabOpening || {})[c.k]); })) h += '<div class="card"><b>Start here:</b> tap <b>Opening stock</b> at the top and enter your balance once (or tap <b>Fill from app stock</b> there). Bills and Received / Given / Cash / Stock entries show here by themselves. You can also type extra Buy / Sell in the <b>+</b> boxes.</div>';
   h += '<div class="grid" style="margin-bottom:12px">' + HZ.map(function (c) {
     var bal = tot[c.k + ':in'] - tot[c.k + ':out'], ch = r3(bal - o[c.k]);
     return '<div class="tile ' + c.cls + '"><div class="k">' + c.name + '</div><div class="v' + (bal < 0 ? ' baki' : '') + '">' + hzFmt(c.k, bal) + '</div><div class="s">' + (ch === 0 ? 'No change today' : (ch > 0 ? '+' : '−') + hzFmt(c.k, Math.abs(ch)) + ' today') + '</div></div>';
   }).join('') + '</div>';
-  h += '<div class="tw hzw"><table class="t hz"><thead><tr>' + HZ.map(function (c) { return '<th colspan="2" class="g">' + c.name + '</th>'; }).join('') + '</tr><tr>' + HZ.map(function (c) { return '<th class="g buyh">' + c.inL + '</th><th class="sellh">' + c.outL + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += '<div class="tw hzw"><table class="t hz"><thead><tr>' + HZ.map(function (c) { return '<th colspan="2" class="g">' + c.name + unit(c) + '</th>'; }).join('') + '</tr><tr>' + HZ.map(function (c) { return '<th class="g buyh">' + c.inL + '</th><th class="sellh">' + c.outL + '</th>'; }).join('') + '</tr></thead><tbody>';
   h += '<tr class="bf">' + HZ.map(function (c) { return '<td class="g"><button class="hc" title="Previous balance"><span class="bft">B/F</span>' + hzFmt(c.k, o[c.k]) + '</button></td><td></td>'; }).join('') + '</tr>';
-  for (var r = 0; r < rows; r++) h += '<tr>' + keys.map(function (k, j) { var e = cols[k][r]; return '<td' + g(j) + '>' + (e ? '<button class="hc" data-id="' + esc(e.id) + '">' + hzFmt(e.k, num(e.q)) + (e.n ? '<small>' + esc(e.n) + '</small>' : '') + '</button>' : '') + '</td>'; }).join('') + '</tr>';
+  for (var r = 0; r < rows; r++) h += '<tr>' + keys.map(function (k, j) { var e = cols[k][r]; return '<td' + g(j) + '>' + (e ? '<button class="hc' + (e.src !== 'm' ? ' auto' : '') + '" data-src="' + e.src + '" data-id="' + esc(e.id) + '">' + hzFmt(e.k, e.q) + (e.n ? '<small>' + esc(e.n) + '</small>' : '') + '</button>' : '') + '</td>'; }).join('') + '</tr>';
   h += '<tr>' + keys.map(function (k, j) { var p = k.split(':'), c = HZ_K[p[0]]; return '<td' + g(j) + '><input class="hadd" data-k="' + k + '" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="+" aria-label="Add ' + c.name + ' ' + (p[1] === 'in' ? c.inL : c.outL) + '"></td>'; }).join('') + '</tr>';
   h += '</tbody><tfoot><tr>' + keys.map(function (k, j) { return '<td' + g(j) + '>' + hzFmt(k.split(':')[0], tot[k]) + '</td>'; }).join('') + '</tr></tfoot></table></div>';
-  h += '<p class="muted" style="font-size:12px">Type a number in a + box and press Enter. Tap an entry to change it, add a note or delete it. Balance = Buy − Sell (Cash: In − Out).</p>';
+  h += '<p class="muted" style="font-size:12px">Gold-coloured lines come by themselves from bills and Received / Given / Cash / Stock entries — tap one to open it. Type extra lines in a + box and press Enter; tap them to change or delete. Balance = Buy − Sell (Cash: In − Out). Sauda deals are not counted here.</p>';
   return h;
 };
 V.hisab_after = function () {
@@ -1163,7 +1191,8 @@ V.hisab_after = function () {
   });
   t.addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('.hc') : null; if (!b) return;
-    if (b.getAttribute('data-id')) hzEditOpen(b.getAttribute('data-id')); else hzOpening();
+    var src = b.getAttribute('data-src'), id = b.getAttribute('data-id');
+    if (src === 'b') go('bill', id); else if (src === 'e') go('entry', { id: id }); else if (id) hzEditOpen(id); else hzOpening();
   });
 };
 function hzRender(focusKey) {
@@ -1198,11 +1227,20 @@ function hzDel() {
 function hzOpening() {
   var s = D.settings.hisabOpening || {};
   function f(k) { return '<label class="f"><span>' + HZ_K[k].name + (k === 'cash' ? ' (₹)' : '') + '</span><input id="hzo_' + k + '" inputmode="decimal" autocomplete="off" value="' + (num(s[k]) ? esc(s[k]) : '') + '" placeholder="0"></label>'; }
-  openModal('<h3>Opening stock · Stock Hisab</h3><p class="muted" style="font-size:13px">Your balance before the first entry here. After that every day takes its B/F from the day before by itself.</p><div class="row">' + f('silver') + f('rupu') + '</div><div class="row">' + f('cash') + f('gold') + '</div><div class="row">' + f('kaccha') + '<span></span></div><div class="btns"><button class="btn gold" onclick="App.hzOpenSave()">Save opening stock</button></div>');
+  openModal('<h3>Opening stock · Stock Hisab</h3><p class="muted" style="font-size:13px">Your balance at the start of this date. Bills and entries from this date on are counted by themselves, and every next day takes its B/F from the day before.</p><label class="f"><span>Hisab starts on</span><input type="date" id="hzo_from" value="' + (hzFrom() || hzDay0()) + '"></label><div class="btns" style="margin:0 0 12px"><button class="btn" onclick="App.hzFill()">Fill from app stock</button></div><div class="row">' + f('silver') + f('rupu') + '</div><div class="row">' + f('cash') + f('gold') + '</div><div class="row">' + f('kaccha') + '<span></span></div><div class="btns"><button class="btn gold" onclick="App.hzOpenSave()">Save opening stock</button></div>');
+}
+function hzFill() {
+  var d = $('hzo_from').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Pick the start date first'); return; }
+  var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2] - 1), prev = x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
+  var c = compute(prev), st = c.stock;
+  var v = { silver: st.silver.close + st.sili.close + st.bs.close, rupu: st.rupa.close, cash: c.cash.close, gold: st.gold.close + st.coin.close, kaccha: st.kaccha.close };
+  HZ.forEach(function (h) { $('hzo_' + h.k).value = r3(v[h.k]); });
+  toast('Filled with app stock at the end of ' + fd(prev));
 }
 function hzOpenSave() {
+  var d = $('hzo_from').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Pick the start date'); return; }
   var o = {}; HZ.forEach(function (c) { o[c.k] = r3(num($('hzo_' + c.k).value)); });
-  D.settings.hisabOpening = o; save(); closeModal(); hzRender(); toast('Opening stock saved');
+  D.settings.hisabOpening = o; D.settings.hisabFrom = d; save(); closeModal(); hzRender(); toast('Opening stock saved');
 }
 function hzDay(n) {
   var p = hzDay0().split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n);
@@ -1347,10 +1385,10 @@ function exportXlsx() {
   (D.sauda || []).slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }).forEach(function (x) { sd.push([fd(x.date), x.time, x.metal === 'gold' ? 'Gold' : 'Silver', x.type === 'buy' ? 'Buy' : 'Sell', x.name, x.qty, x.rate, x.amount, x.received ? 'Yes' : 'No']); });
   ['silver', 'gold'].forEach(function (m) { var rr = sdRows(m, ['', '']), bb = sdSum(rr, 'buy'), ss = sdSum(rr, 'sell'); sd.push([]); sd.push([m === 'gold' ? 'Gold' : 'Silver', 'Buy Ratio', Math.round(bb.avg), bb.qty + ' kg', 'Sell Ratio', Math.round(ss.avg), ss.qty + ' kg']); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sd), 'Sauda');
-  var hz = [['Date', 'Item', 'Buy / In', 'Sell / Out', 'Note']], hb = hzOpeningAt('0000-00-00'), hc = hzOpeningAt('9999-12-31');
-  HZ.forEach(function (c) { hz.push(['Opening', c.name, r3(hb[c.k]), '', '']); });
-  hzList().slice().sort(function (a, b) { return a.date.localeCompare(b.date) || (a.ts || 0) - (b.ts || 0); }).forEach(function (e) { hz.push([fd(e.date), HZ_K[e.k].name, e.s === 'in' ? num(e.q) : '', e.s === 'out' ? num(e.q) : '', e.n || '']); });
-  hz.push([]); HZ.forEach(function (c) { hz.push(['Balance now', c.name, r3(hc[c.k]), '', '']); });
+  var hzr = hzRows(), hz = [['Date', 'Time', 'Item', 'Buy / In', 'Sell / Out', 'From', 'Note']], hb = hzOpeningAt('0000-00-00', hzr), hc = hzOpeningAt('9999-12-31', hzr);
+  HZ.forEach(function (c) { hz.push(['Opening' + (hzFrom() ? ' ' + fd(hzFrom()) : ''), '', c.name, r3(hb[c.k]), '', '', '']); });
+  hzr.sort(function (a, b) { return a.date.localeCompare(b.date) || a.t.localeCompare(b.t) || a.ts - b.ts; }).forEach(function (r) { hz.push([fd(r.date), r.t, HZ_K[r.k].name, r.s === 'in' ? r.q : '', r.s === 'out' ? r.q : '', r.src === 'b' ? 'Bill' : r.src === 'e' ? 'Entry' : 'Typed', r.n]); });
+  hz.push([]); HZ.forEach(function (c) { hz.push(['Balance now', '', c.name, r3(hc[c.k]), '', '', '']); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hz), 'Stock Hisab');
   var pt = [['Name', 'Phone', 'Address']]; D.parties.forEach(function (p) { pt.push([p.name, p.phone, p.address]); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pt), 'Parties');
@@ -1395,7 +1433,7 @@ window.App = {
   removeUser: function (e) { if (!confirm('Remove ' + e + '? They will not be able to open the shop any more.')) return; Cloud.removeUser(e, function (err) { toast(err || 'Removed'); show(); }); },
   resetUser: function (e) { Cloud.resetPassword(e, function (err) { toast(err || 'Password reset email sent to ' + e); }); },
   exportXlsx: exportXlsx, exportJson: exportJson, importJson: importJson, wipe: wipe,
-  hzDay: hzDay, hzSetDate: hzSetDate, hzOpening: hzOpening, hzOpenSave: hzOpenSave, hzSave: hzSave, hzSwap: hzSwap, hzDel: hzDel,
+  hzDay: hzDay, hzSetDate: hzSetDate, hzOpening: hzOpening, hzOpenSave: hzOpenSave, hzFill: hzFill, hzSave: hzSave, hzSwap: hzSwap, hzDel: hzDel,
   _D: function () { return D; }, _compute: compute, _toast: toast,
   _applyRemote: function (data, state, remoteEmpty) {
     if (remoteEmpty) {

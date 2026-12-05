@@ -141,3 +141,6 @@ table.hz tr.bf td{background:var(--gold-l);font-weight:600}
 .hz input.hadd{border:0;border-radius:0;min-height:40px;text-align:center;background:transparent;padding:0 4px;font-size:16px}
 .hz input.hadd:focus{outline:2px solid var(--gold);outline-offset:-2px;background:#fffaf0}
 table.hz tfoot td{text-align:center;padding:9px 4px;font-size:14px}
+.hz .hc.auto{color:var(--gold-d);font-weight:600}
+.hz .hc.auto small{color:var(--gold-d);opacity:.8;font-weight:400}
+.hz th small{font-weight:400;opacity:.9}
