@@ -128,3 +128,4 @@ details.more summary{font-weight:600;color:var(--gold-d);cursor:pointer}
 .line.sell{border-left:5px solid var(--sell)}.line.buy{border-left:5px solid var(--buy)}
 .dfrow{flex-wrap:wrap}.dfrow .f{min-width:0;flex:1 1 140px}.dfrow .f:last-child{flex:1 1 100%}.dfseg{margin:0}.dfseg button{padding:12px 6px;font-size:15px}.dfseg button.on.in{background:#a33}.dfseg button.on.out{background:#2c6e2c}
 .big4 button{grid-column:span 2}.big4 .sellb,.big4 .buyb{grid-column:span 3}.big4 .exb{background:#fff7e0;border-color:var(--gold-d)}
+.hdr .difb{font-weight:700;min-width:64px;padding:8px 14px;font-size:15px}.hdr .difb.on{background:#a33;color:#fff;border-color:#a33}
