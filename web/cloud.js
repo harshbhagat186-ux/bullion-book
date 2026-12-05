@@ -4,7 +4,7 @@
 'use strict';
 var CFG = window.BULLION_FIREBASE;
 var SHOP = (window.BULLION_SHOP_ID || 'main');
-var KINDS = { bills: 'bill', entries: 'entry', parties: 'party', sauda: 'sauda' };
+var KINDS = { bills: 'bill', entries: 'entry', parties: 'party', sauda: 'sauda', hisab: 'hisab' };
 var Cloud = window.Cloud = { enabled: !!(CFG && CFG.apiKey && window.firebase), user: null, status: 'off' };
 if (!Cloud.enabled) return;
 
@@ -18,7 +18,7 @@ var last = {};          // id -> JSON last seen in cloud
 var lastState = '';
 var unsub = [];
 var gotRecs = false, gotState = false, remoteEmpty = true;
-var cache = { bills: {}, entries: {}, parties: {}, sauda: {} };
+var cache = { bills: {}, entries: {}, parties: {}, sauda: {}, hisab: {} };
 var pendingMsg = '';
 
 function $(id) { return document.getElementById(id); }
@@ -70,7 +70,7 @@ function doLogin() {
 /* ---------- cloud -> app ---------- */
 function deliver() {
   if (!gotRecs || !gotState) return;
-  var data = { bills: [], entries: [], parties: [], sauda: [] };
+  var data = { bills: [], entries: [], parties: [], sauda: [], hisab: [] };
   Object.keys(cache).forEach(function (k) { Object.keys(cache[k]).forEach(function (id) { data[k].push(cache[k][id]); }); });
   App._applyRemote(data, Cloud.remoteState, remoteEmpty);
 }
@@ -165,7 +165,7 @@ auth.onAuthStateChanged(function (u) {
   Cloud.user = u;
   Cloud.isOwner = !!(u && window.BULLION_OWNER_UID && u.uid === window.BULLION_OWNER_UID);
   stopListen(); gotRecs = gotState = false; remoteEmpty = true; last = {}; lastState = '';
-  cache = { bills: {}, entries: {}, parties: {}, sauda: {} };
+  cache = { bills: {}, entries: {}, parties: {}, sauda: {}, hisab: {} };
   if (!u) { setStatus('off'); showLogin(pendingMsg); pendingMsg = ''; return; }
   hideLogin(); setStatus('offline');
   listen();

@@ -129,3 +129,22 @@ details.more summary{font-weight:600;color:var(--gold-d);cursor:pointer}
 .dfrow{flex-wrap:wrap}.dfrow .f{min-width:0;flex:1 1 140px}.dfrow .f:last-child{flex:1 1 100%}.dfseg{margin:0}.dfseg button{padding:12px 6px;font-size:15px}.dfseg button.on.in{background:#a33}.dfseg button.on.out{background:#2c6e2c}
 .big4 button{grid-column:span 2}.big4 .sellb,.big4 .buyb{grid-column:span 3}.big4 .exb{background:#fff7e0;border-color:var(--gold-d)}
 .hdr .difb{font-weight:700;min-width:64px;padding:8px 14px;font-size:15px}.hdr .difb.on{background:#a33;color:#fff;border-color:#a33}
+
+/* Stock Hisab (Excel-style plus/minus register) */
+.hdate{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.hdate input{flex:0 1 190px;font-weight:600}
+.hdate .btn{min-width:44px;padding:8px 12px}
+table.hz{min-width:900px;table-layout:fixed}
+table.hz th,table.hz td{text-align:center;border-right:1px solid #f0e9dc}
+table.hz th.g,table.hz td.g{border-left:2px solid var(--gold-d)}
+table.hz thead tr:first-child th{background:var(--gold);color:#fff;font-size:14px;text-align:center}
+table.hz thead tr+tr th{text-align:center}
+table.hz tbody td{padding:0;height:40px}
+table.hz tr.bf td{background:var(--gold-l);font-weight:600}
+.hz .hc{display:block;width:100%;min-height:40px;border:0;background:none;padding:5px 4px;cursor:pointer;line-height:1.2;font-size:14px}
+.hz .hc small{display:block;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hz .hc:active,.hz .hc:hover{background:#fbf3df}
+.hz .bft{display:block;font-size:10px;color:var(--muted);font-weight:600}
+.hz input.hadd{border:0;border-radius:0;min-height:40px;text-align:center;background:transparent;padding:0 4px;font-size:16px}
+.hz input.hadd:focus{outline:2px solid var(--gold);outline-offset:-2px;background:#fffaf0}
+table.hz tfoot td{text-align:center;padding:9px 4px;font-size:14px}
