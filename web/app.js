@@ -1329,6 +1329,8 @@ function hzRows() {
   return rows;
 }
 function hzOpeningAt(day, rows) {
+  // v6.6: every day starts fresh at 0 (no old stock carried forward), per Harsh
+  var o0 = {}; HZ.forEach(function (c) { o0[c.k] = 0; }); return o0;
   var o = {}, s = D.settings.hisabOpening || {};
   HZ.forEach(function (c) { o[c.k] = num(s[c.k]); });
   (rows || hzRows()).forEach(function (r) { if (r.date < day) o[r.k] += r.s === 'in' ? r.q : -r.q; });
@@ -1361,12 +1363,11 @@ V.hisab = function () {
     rows = Math.max(rows, cols[k].length);
     tot[k] = cols[k].reduce(function (s, r) { return s + r.q; }, 0) + (p[1] === 'in' ? o[p[0]] : 0);
   });
-  topAction('Opening stock', hzOpening);
   function g(j) { return j % 2 ? '' : ' class="g"'; }
   function unit(c) { return c.k === 'cash' ? '' : ' <small>(' + hzUnit(hzMetal(c.k)) + ')</small>'; }
   var h = (D.settings.hisabUndo ? '<div class="card" style="padding:8px 14px;display:flex;gap:10px;align-items:center"><span class="muted" style="flex:1">Hisab was reset on ' + fd(D.settings.hisabUndo.d) + '. Bills and Baki/Jama are not changed.</span><button class="btn small" onclick="App.hzUndoReset()">Undo reset</button></div>' : '') + '<div class="hdate"><button class="btn" onclick="App.hzDay(-1)" aria-label="Previous day">&#8249;</button><input type="date" id="hz_d" value="' + day + '" onchange="App.hzSetDate(this.value)"><button class="btn" onclick="App.hzDay(1)" aria-label="Next day">&#8250;</button>' + (day !== today() ? '<button class="btn" onclick="App.hzSetDate(\'\')">Today</button>' : '<span class="muted">Today</span>') + '<span style="flex:1"></span><button class="btn small red" onclick="App.hzReset()">Reset</button></div>';
   if (day < hzFrom()) h += '<div class="card muted">Hisab starts on <b>' + fd(hzFrom()) + '</b>. To start earlier, change the date in <b>Opening stock</b>.</div>';
-  else if (!hzList().length && !HZ.some(function (c) { return num((D.settings.hisabOpening || {})[c.k]); })) h += '<div class="card"><b>Start here:</b> tap <b>Opening stock</b> at the top and enter your balance once (or tap <b>Fill from app stock</b> there). Bills and Received / Given / Cash / Stock entries show here by themselves. You can also type extra Buy / Sell in the <b>+</b> boxes.</div>';
+  else if (false && !hzList().length && !HZ.some(function (c) { return num((D.settings.hisabOpening || {})[c.k]); })) h += '<div class="card"><b>Start here:</b> tap <b>Opening stock</b> at the top and enter your balance once (or tap <b>Fill from app stock</b> there). Bills and Received / Given / Cash / Stock entries show here by themselves. You can also type extra Buy / Sell in the <b>+</b> boxes.</div>';
   h += '<div class="grid" style="margin-bottom:12px">' + HZ.map(function (c) {
     var bal = tot[c.k + ':in'] - tot[c.k + ':out'], ch = r3(bal - o[c.k]);
     return '<div class="tile ' + c.cls + '"><div class="k">' + c.name + '</div><div class="v' + (bal < 0 ? ' baki' : '') + '">' + hzFmt(c.k, bal) + '</div><div class="s">' + (ch === 0 ? 'No change today' : (ch > 0 ? '+' : '−') + hzFmt(c.k, Math.abs(ch)) + ' today') + '</div></div>';
