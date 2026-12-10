@@ -189,7 +189,7 @@ function billSplit(b) {
   return o;
 }
 function lineNote(l, b) { return [lineNote0(l, b), l.mj ? 'Majuri \u20b9' + inr(l.mj) : '', diffText(l)].filter(Boolean).join(' · '); }
-function lineNote0(l, b) { if (l.adv) return l.rw ? 'Rate on ' + w(l.rw) + ' · rest stays as advance' : ''; if (b && b.rtgs) return l.rate ? '' : 'RTGS'; var gv = b && lineDir(b, l) === 'sell' ? 'given ' : 'received '; if ((!l.back || l.dir) && !l.rate && l.fine) return 'No rate · Fine ' + gv + w(l.fine); return l.rw ? 'Rate on ' + w(l.rw) + ' · Fine ' + gv + w(lineMetalFine(l)) : ''; }
+function lineNote0(l, b) { if (l.adv) return l.rw ? 'Rate on ' + w(l.rw) + ' · rest stays as advance' : ''; if (b && b.rtgs) return l.rate ? '' : 'RTGS'; var gv = b && lineDir(b, l) === 'sell' ? 'given ' : 'bought '; if ((!l.back || l.dir) && !l.rate && l.fine) return 'No rate · Fine ' + gv + w(l.fine); return l.rw ? 'Rate on ' + w(l.rw) + ' · Fine ' + gv + w(lineMetalFine(l)) : ''; }
 /* Metal settled as fine (no rate): unrated part of a line, or an unrated exchange line. */
 function lineMetalFine(l) {
   var it = ITEMS[l.item];
