@@ -595,11 +595,8 @@ V.bill = function (id) {
       '<div id="pvarea" style="position:absolute;border:1px dotted #c08a00;pointer-events:none"></div></div></div>' +
       '<div class="muted" style="font-size:12px;text-align:center;margin-top:6px">Black dashes = paper edge · gold dots = print area</div></div>' +
       '<div style="flex:1 1 260px"><h2 id="ps_title" style="margin-top:0">Paper size: ' + sc.w + ' × ' + sc.h + ' mm</h2>' +
-      '<div class="row">' + inp('ps_w', 'Width (mm)', sc.w) + inp('ps_h', 'Height (mm)', sc.h) + '</div>' +
-      inp('ps_z', 'Text size (%)', sc.z, 5) +
-      '<div class="row">' + inp('ps_t', 'Move down (mm) <small>minus = up</small>', sc.t) + inp('ps_l', 'Move right (mm) <small>minus = left</small>', sc.l) + '</div>' +
-      '<div class="btns"><button class="btn gold" onclick="App.savePrintSetup(\'' + b.id + '\')">Save</button><button class="btn" onclick="App.resetPrintSetup(\'' + b.id + '\')">Reset 102 × 142</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:6px 0 0">Changes show on the preview at once. Print uses the same setup.</p></div></div>';
+      '<p style="font-size:15px;margin:4px 0">&#128274; <b>Locked</b>: text size 100%, bill at the top of the slip.</p>' +
+      '<p class="muted" style="font-size:12px;margin:6px 0 0">Same size on tablet, phone and laptop (v6.3, per Harsh).</p></div></div>';
   } else h += '<h3>Preview</h3><div class="preview"><iframe id="pv"></iframe></div>';
   return h;
 };
@@ -715,7 +712,7 @@ function defPaper() {
   return p;
 }
 function slipCfg(S) {
-  if (!S.slip44 || !S.slip61) return { w: 102, h: 142, t: 0, l: 0, z: 100, aw: 96, ah: 134 }; // v6.1: back to 102 x 142, text 100% until a new setup is saved (per Harsh). v4.6: paper 10.2 x 14.2 cm, bill fills the page (old 155 mm setting replaced)
+  return { w: 102, h: 142, t: 0, l: 0, z: 100, aw: 96, ah: 134 }; // v6.3: slip size LOCKED at 102 x 142, text 100% on every device (per Harsh) // v6.1: back to 102 x 142, text 100% until a new setup is saved (per Harsh). v4.6: paper 10.2 x 14.2 cm, bill fills the page (old 155 mm setting replaced)
   var w = num(S.slipW) || 102, h = num(S.slipH) || 142;
   var nw = !!S.slip49; // v4.9: older move/text settings were made for the centred layout, so start fresh
   return { w: w, h: h, t: nw && S.slipTop != null ? num(S.slipTop) : 0, l: nw ? num(S.slipLeft) || 0 : 0, z: nw ? num(S.slipZoom) || 100 : 100, aw: num(S.slipAW) || w - 6, ah: num(S.slipAH) || h - 8 };
