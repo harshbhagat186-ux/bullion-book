@@ -1133,7 +1133,9 @@ function saveStockMatch() {
 var dbState = { date: today() };
 function addDays(d, n) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
 function dayData(d) {
-  var prev = compute(addDays(d, -1)), cur = compute(d);
+  // v6.7: every day starts at 0 (no old stock / cash carried forward), per Harsh
+  var cur = compute(null, d), prev = { stock: {}, cash: { close: 0, in: 0, out: 0 } };
+  shownKeys().forEach(function (k) { prev.stock[k] = { close: 0, buy: 0, sell: 0, adOut: 0, adjOut: 0 }; });
   var bills = D.bills.filter(function (b) { return b.date === d; }).sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
   var ents = D.entries.filter(function (e) { return e.date === d; });
   var sold = 0, bought = 0, recd = 0, paid = 0;
@@ -1150,7 +1152,7 @@ function dayData(d) {
 V.daybook = function () {
   var X = dayData(dbState.date), d = X.d, isToday = d === today();
   var h = '<div class="row" style="align-items:center;margin-bottom:12px;gap:8px"><button class="btn small" onclick="App.setDB(\'' + addDays(d, -1) + '\')">&#8592; Prev day</button><input type="date" value="' + d + '" onchange="App.setDB(this.value)" style="flex:1"><button class="btn small" onclick="App.setDB(\'' + addDays(d, 1) + '\')"' + (isToday ? ' disabled' : '') + '>Next day &#8594;</button></div>';
-  h += '<p class="muted" style="margin:0 0 10px">' + (isToday ? 'Today' : fd(d)) + ': opening is the closing of ' + fd(addDays(d, -1)) + '</p>';
+  h += '<p class="muted" style="margin:0 0 10px">' + (isToday ? 'Today' : fd(d)) + ': starts at 0 (old days not carried forward)</p>';
   h += '<div class="grid" style="margin-bottom:12px">' + tile('Sales', money(X.sold), 'Received ' + money(X.recd)) + tile('Purchases', money(X.bought), 'Paid ' + money(X.paid)) + tile('Cash opening', money(X.cash.open), 'In ' + money(X.cash.in) + ' · Out ' + money(X.cash.out)) + tile('Cash closing', money(X.cash.close), '') + '</div>';
   h += '<div class="card"><h2>Day stock</h2><div class="tw"><table class="t"><thead><tr><th>Item</th><th class="n">Opening</th><th class="n">Buy</th><th class="n">Sell</th><th class="n">In</th><th class="n">Out</th><th class="n">Closing</th><th class="n">Fine</th></tr></thead><tbody>';
   X.rows.forEach(function (r) { var it = ITEMS[r.k]; h += '<tr><td>' + it.name + '<br><small class="muted">' + unitOf(it.metal) + '</small></td><td class="n">' + w(r.open) + '</td><td class="n">' + w(r.buy) + '</td><td class="n">' + w(r.sell) + '</td><td class="n">' + w(r.inn) + '</td><td class="n">' + w(r.out) + '</td><td class="n"><b>' + w(r.close) + '</b></td><td class="n">' + (it.touch ? w(r.fine) : '') + '</td></tr>'; });
