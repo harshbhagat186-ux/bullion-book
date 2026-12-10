@@ -686,8 +686,13 @@ function billHtml(b, paper) {
   h += '<tr class="big"><td>' + (billMixed(b) ? (b.type === 'sell' ? 'TOTAL (party pays)' : 'TOTAL (we pay)') : 'TOTAL') + '</td><td class="r">₹' + inr(b.total) + '</td></tr>';
   // v5.4 (thermal/slip): party's earlier cash Baki/Jama goes between TOTAL and Received, Balance = after this bill
   var ob = thermal && b.partyId && !b.rtgs ? partyBalAround(b) : null, oc = ob ? Math.round(ob.before.cash || 0) : 0, hadOld = Math.abs(oc) >= 1;
-  if (hadOld) h += '<tr><td>' + (oc > 0 ? 'Baki' : 'Jama') + ' (old)</td><td class="r">' + ((oc > 0) === (b.type === 'sell') ? '+ ' : '− ') + inr(Math.abs(oc)) + '</td></tr>';
-  h += '<tr><td>' + (b.type === 'sell' ? 'Received' : 'Paid') + ' (' + (b.rtgs ? 'RTGS' : 'CASH') + ')</td><td class="r">' + inr(b.rtgs ? b.total : b.paid) + '</td></tr>';
+  if (hadOld) {
+    var osg = (oc > 0) === (b.type === 'sell') ? 1 : -1, ta = b.total + osg * Math.abs(oc);
+    h += '<tr><td>' + (oc > 0 ? 'Baki' : 'Jama') + ' (old)</td><td class="r">' + (osg > 0 ? '+ ' : '− ') + inr(Math.abs(oc)) + '</td></tr>';
+    // v6.1: TOTAL + Baki = Total amount, then − Received = Balance (per Harsh)
+    h += '<tr class="tot"><td>Total amount</td><td class="r">' + (ta < 0 ? '− ' : '') + inr(Math.abs(ta)) + '</td></tr>';
+  }
+  h += '<tr><td>' + (b.type === 'sell' ? 'Received' : 'Paid') + ' (' + (b.rtgs ? 'RTGS' : 'CASH') + ')</td><td class="r">' + (hadOld ? '− ' : '') + inr(b.rtgs ? b.total : b.paid) + '</td></tr>';
   if (hadOld) { var nc = Math.round(ob.after.cash || 0); h += '<tr class="tot"><td>Balance' + (Math.abs(nc) >= 1 ? ' (' + (nc > 0 ? 'Baki' : 'Jama') + ')' : '') + '</td><td class="r">' + (Math.abs(nc) >= 1 ? inr(Math.abs(nc)) : 'Settled') + '</td></tr>'; }
   else if (Math.abs(b.due) >= 1) h += '<tr class="tot"><td>Balance</td><td class="r">' + inr(b.due) + '</td></tr>';
   if (thermal) {
