@@ -369,24 +369,7 @@ V.home = function () {
   h += '<button class="exb" onclick="App.newExchange()"><span>&#8646;</span>Exchange</button>';
   h += '<button onclick="App.go(\'entry\',{kind:\'pay\'})"><span>&#8599;</span>Given</button>';
   h += '</div>';
-  h += '<div class="grid" style="margin-bottom:12px">';
-  h += tile('Cash today', money(c.cash.close), 'In ' + money(c.cash.in) + ' · Out ' + money(c.cash.out));
-  h += tile('Silver today', w(c.metal.silver, 'silver'), 'net in/out', 'silver');
-  h += tile('Gold today', w(c.metal.gold, 'gold'), 'net in/out', 'gold');
-  h += tile('Today', 'Sold ' + money(sold), 'Bought ' + money(bought));
-  h += '<div class="tile click" onclick="App.nav(\'baki\')"><div class="k baki">Total Baki (all customers)</div><div class="v baki">' + money(baki.cash) + '</div><div class="s">' + metalLine(baki) + '</div></div>';
-  h += '<div class="tile click" onclick="App.setBJ({tab:\'jama\'});App.nav(\'baki\')"><div class="k jama">Total Jama (all customers)</div><div class="v jama">' + money(jama.cash) + '</div><div class="s">' + metalLine(jama) + '</div></div>';
-  h += '<div class="tile"><div class="k baki">Baki today</div><div class="v baki">' + money(tb.cash) + '</div><div class="s">' + metalLine(tb) + '</div></div>';
-  h += '<div class="tile"><div class="k jama">Jama today</div><div class="v jama">' + money(tj.cash) + '</div><div class="s">' + metalLine(tj) + '</div></div>';
-  h += '</div>';
-  h += '<div class="btns" style="margin-bottom:12px"><button class="btn gold" style="flex:1" onclick="App.setDB(\'\');App.go(\'daybook\')">Today\'s hisab</button><button class="btn" onclick="App.setDB(\'\');App.waDay()">WhatsApp</button></div>';
-  h += '<div class="card"><h2>Today by item <small class="muted" style="font-weight:400">(starts at 0 every day · full stock: More → Stock)</small></h2><div class="tw"><table class="t"><thead><tr><th>Item</th><th class="n">Closing</th><th class="n">Fine</th><th class="n">Buy ratio</th><th class="n">Sell ratio</th></tr></thead><tbody>';
-  shownKeys().forEach(function (k) {
-    var it = ITEMS[k], s = c.stock[k], rb = ratioOf(registerRows(k, 'buy', t, t), k), rs = ratioOf(registerRows(k, 'sell', t, t), k);
-    h += '<tr class="click" onclick="App.go(\'registers\',\'' + k + '\')"><td>' + it.name + '</td><td class="n">' + w(s.close, it.metal) + '</td><td class="n">' + (it.touch ? w(s.closeFine) : '') + '</td><td class="n">' + (rb.avg ? inr(rb.avg) : '-') + '</td><td class="n">' + (rs.avg ? inr(rs.avg) : '-') + '</td></tr>';
-  });
-  h += '<tr class="click" onclick="App.go(\'stock\')"><td><b>Cash today</b></td><td class="n"><b>' + money(c.cash.close) + '</b></td><td></td><td class="n" colspan="2"><small class="muted">In ' + money(c.cash.in) + ' · Out ' + money(c.cash.out) + '</small></td></tr>';
-  h += '</tbody></table></div></div>';
+  // v6.4: tiles, Today's hisab/WhatsApp buttons and Today-by-item table removed from Home (per Harsh); Day Book / Stock / Baki-Jama stay in More
   h += '<div class="card"><h2>Today\'s bills</h2>' + billList(todays.slice().sort(byNewest)) + '<p class="muted" style="font-size:12px;margin:8px 0 0">Old days: More → Day Book</p></div>';
   return h;
 };
