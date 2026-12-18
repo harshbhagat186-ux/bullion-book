@@ -90,8 +90,12 @@ function fd(s) { if (!s) return ''; var p = s.split('-'); return p[2] + '-' + MO
 function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
 function r3(n) { return Math.round(n * 1000) / 1000; }
 function r2(n) { return Math.round(n * 100) / 100; }
+/* v7.4 rounding everywhere, per Harsh: digit 1-5 goes down, 6-9 goes up.
+   Metal: last (3rd) decimal -> 0 (6.454 -> 6.450, 6.458 -> 6.460). Cash: whole rupees by first paise digit (1234.40 -> 1234, 1234.60 -> 1235). */
+function rMetal(n) { n = +n || 0; var x = Math.round(Math.abs(n) * 1000), d = x % 10; x = d >= 6 ? x - d + 10 : x - d; return (n < 0 ? -1 : 1) * x / 1000; }
+function rCash(n) { n = +n || 0; var c = Math.round(Math.abs(n) * 100), d = Math.floor(c / 10) % 10, x = Math.floor(c / 100) + (d >= 6 ? 1 : 0); return (n < 0 ? -1 : 1) * x; }
 function inr(n, dec) {
-  dec = dec || 0;
+  dec = 0; n = rCash(n);                                // v7.4: cash never shows decimals (paise 1-5 down, 6-9 up)
   var neg = n < 0; n = Math.abs(n);
   var s = n.toFixed(dec), parts = s.split('.'), x = parts[0];
   var last3 = x.slice(-3), rest = x.slice(0, -3);
@@ -99,7 +103,7 @@ function inr(n, dec) {
   rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',');
   return (neg ? '-' : '') + rest + last3 + (parts[1] ? '.' + parts[1] : '');
 }
-function money(n) { return '₹' + inr(Math.round(n)); }
+function money(n) { return '₹' + inr(n); }
 function moneyP(n) { return '₹' + inr(n, 2); }
 function unitOf(metal) { return D.settings.units[metal].unit; }
 function ratePer(metal) { return num(D.settings.units[metal].ratePer) || 1; }
@@ -155,18 +159,20 @@ function lineCalc(l) {
   l.weight = num(l.weight);
   var tt = it.touch || (it.optTouch && num(l.touch) > 0 && num(l.touch) < 100);   // optional touch on Silver/Gold, blank = 100
   l.touch = tt ? num(l.touch) : 100;
-  l.fine = tt ? r3(l.weight * l.touch / 100) : l.weight;
+  var RM = l.rd ? rMetal : r3;                           // v7.4: bills saved from v7.4 round metal (last digit 1-5 down, 6-9 up)
+  if (l.rd) l.weight = rMetal(l.weight);
+  l.fine = tt ? RM(l.weight * l.touch / 100) : l.weight;
   /* v6.9 Badla points (bought touch lines): stock counts full fine (weight x touch); party gets fine at touch - points/100 */
   l.bp = l.item === 'kaccha' && tt && l.dir !== 'sell' && num(l.bp) > 0 && num(l.bp) / 100 < l.touch ? num(l.bp) : 0;
   l.pt = l.bp ? r3(l.touch - l.bp / 100) : l.touch;
-  l.pfine = l.bp ? r3(l.weight * l.pt / 100) : l.fine;
+  l.pfine = l.bp ? RM(l.weight * l.pt / 100) : l.fine;
   l.rate = num(l.rate);
   l.rw = num(l.rw);
   if (!(l.rw > 0 && l.rw < l.weight)) l.rw = 0;          // rate fixed on part of the weight only
-  var base = l.rw ? (tt ? r3(l.rw * l.pt / 100) : l.rw) : (tt ? l.pfine : l.weight);
+  var base = l.rw ? (tt ? RM(l.rw * l.pt / 100) : l.rw) : (tt ? l.pfine : l.weight);
   l.back = !!l.back;                                      // exchange: goes the other way (given back / taken back)
   l.mj = it.majuri ? num(l.mj) : 0;                      // making charge (majuri) in cash, e.g. Gini
-  l.amount = (l.back ? -1 : 1) * (Math.round(base * l.rate / ratePer(metal)) + l.mj);
+  l.amount = (l.back ? -1 : 1) * ((l.rd ? rCash : Math.round)(base * l.rate / ratePer(metal)) + l.mj);
   return l;
 }
 /* v5.5 Difference: cash amount per item, In (party gives us, +) / Out (we give party, -) */
@@ -226,6 +232,7 @@ function metalHtml(b) {
   return h;
 }
 function billCalc(b) {
+  if (b.rd) b.lines.forEach(function (l) { l.rd = true; });
   if (b.lines.some(function (l) { return l.dir; })) {
     var net = 0;
     b.lines.forEach(function (l) { l.dir = l.dir || lineDir(b, l); l.back = false; lineCalc(l); net += (l.dir === 'sell' ? 1 : -1) * l.amount + diffOf(l); });
@@ -244,7 +251,7 @@ function billCalc(b) {
   }
   b.diff = b.lines.reduce(function (s, l) { return s + diffOf(l); }, 0);
   var raw = b.subtotal + tax + (b.type === 'sell' ? 1 : -1) * b.diff;
-  b.total = Math.round(raw);
+  b.total = b.rd ? rCash(raw) : Math.round(raw);
   b.roundOff = r2(b.total - raw);
   b.rtgs = !!b.rtgs;
   b.paid = b.rtgs ? 0 : num(b.paid);
@@ -492,7 +499,7 @@ function readForm() {
 }
 function recalc() {
   readForm();
-  var b = billCalc(JSON.parse(JSON.stringify(F)));
+  var c0 = JSON.parse(JSON.stringify(F)); c0.rd = true; var b = billCalc(c0);
   b.lines.forEach(function (l, i) { if ($('lr' + i)) $('lr' + i).textContent = lineNote(l, b); if ($('la' + i)) $('la' + i).textContent = money(l.amount); if ($('lf' + i)) $('lf' + i).textContent = l.bp ? 'Stock ' + w(l.fine) + ' \u00b7 Party ' + w(l.pfine, ITEMS[l.item].metal) : w(l.fine, ITEMS[l.item].metal); });
   $('f_gstbox').classList.toggle('hidden', !b.gstOn);
   $('f_paid').disabled = b.rtgs; $('f_paid').parentNode.style.opacity = b.rtgs ? .4 : 1;
@@ -500,7 +507,7 @@ function recalc() {
   else if (!F.paidTouched) { $('f_paid').value = b.total || ''; b.paid = b.total; }
   var s = '';
   if (b.gstOn) s += b.gstInter ? '<div class="sum"><span>IGST ' + b.gstRate + '%</span><span>' + moneyP(b.igst) + '</span></div>' : '<div class="sum"><span>CGST ' + b.gstRate / 2 + '%</span><span>' + moneyP(b.cgst) + '</span></div><div class="sum"><span>SGST ' + b.gstRate / 2 + '%</span><span>' + moneyP(b.sgst) + '</span></div>';
-  if (b.roundOff) s += '<div class="sum muted"><span>Round off</span><span>' + b.roundOff.toFixed(2) + '</span></div>';
+  if (0 && b.roundOff) s += '<div class="sum muted"><span>Round off</span><span>' + b.roundOff.toFixed(2) + '</span></div>';
   if (billMixed(b)) { var sp = billSplit(b); s += '<div class="sum"><span>Sold</span><span>' + money(sp.sold) + '</span></div><div class="sum"><span>Bought</span><span>' + money(sp.bought) + '</span></div>'; }
   s += diffRowsHtml(b, function (k, v) { return '<div class="sum"><span>' + k + '</span><b>' + v + '</b></div>'; });
   s += '<div class="sum big"><span>' + (b.lines.some(function (l) { return num(l.amount); }) ? (b.type === 'sell' ? 'Total (party pays you)' : 'Total (you pay party)') : 'Total') + '</span><span>' + money(b.total) + '</span></div>';
@@ -527,7 +534,7 @@ function saveBill(print) {
   if (!lines.length) { toast('Enter weight / quantity'); return; }
   for (var i = 0; i < lines.length; i++) { if (ITEMS[lines[i].item].touch && !num(lines[i].touch)) { toast('Enter touch for ' + ITEMS[lines[i].item].name); return; } }
   var p = F.partyName ? ensureParty(F.partyName, F.phone) : null;
-  var b = { id: F.id || uid(), type: F.type, no: F.no, date: F.date, time: F.time, partyId: p ? p.id : '', partyName: p ? p.name : '', lines: lines.map(function (l) { var o = { item: l.item, weight: l.weight, touch: l.touch, rate: l.rate }; if (num(l.rw)) o.rw = l.rw; if (num(l.mj)) o.mj = l.mj; o.dir = l.dir || mainDir(); if (l.ex) o.ex = true; if (l.adv) o.adv = true; if (num(l.bp) > 0 && o.dir === 'buy' && l.item === 'kaccha') o.bp = num(l.bp); if (Math.round(num(l.df)) > 0) { o.df = Math.round(num(l.df)); o.dfd = l.dfd === 'out' ? 'out' : 'in'; if (String(l.dfn || '').trim()) o.dfn = String(l.dfn).trim(); } return o; }), gstOn: F.gstOn, gstRate: F.gstRate, gstInter: F.gstInter, paid: F.rtgs ? 0 : (F.paid === '' ? 0 : F.paid), rtgs: !!F.rtgs, mode: F.rtgs ? 'rtgs' : F.mode, note: F.note, createdAt: F.createdAt || new Date().toISOString() };
+  var b = { id: F.id || uid(), type: F.type, no: F.no, date: F.date, time: F.time, partyId: p ? p.id : '', partyName: p ? p.name : '', lines: lines.map(function (l) { var o = { item: l.item, weight: rMetal(num(l.weight)), touch: l.touch, rate: l.rate }; if (num(l.rw)) o.rw = l.rw; if (num(l.mj)) o.mj = l.mj; o.dir = l.dir || mainDir(); if (l.ex) o.ex = true; if (l.adv) o.adv = true; if (num(l.bp) > 0 && o.dir === 'buy' && l.item === 'kaccha') o.bp = num(l.bp); if (Math.round(num(l.df)) > 0) { o.df = Math.round(num(l.df)); o.dfd = l.dfd === 'out' ? 'out' : 'in'; if (String(l.dfn || '').trim()) o.dfn = String(l.dfn).trim(); } return o; }), gstOn: F.gstOn, gstRate: F.gstRate, gstInter: F.gstInter, paid: F.rtgs ? 0 : (F.paid === '' ? 0 : F.paid), rtgs: !!F.rtgs, mode: F.rtgs ? 'rtgs' : F.mode, note: F.note, rd: true, createdAt: F.createdAt || new Date().toISOString() };
   billCalc(b);
   if (!p && Math.abs(b.due) >= 1) { toast('Enter a party name: this bill has a balance of ' + money(b.due)); return; }
   var bm0 = billMetal(b);
@@ -667,7 +674,7 @@ function billHtml(b, paper) {
     if (b.gstInter) h += '<tr><td>IGST ' + b.gstRate + '%</td><td class="r">' + inr(b.igst, 2) + '</td></tr>';
     else h += '<tr><td>CGST ' + b.gstRate / 2 + '%</td><td class="r">' + inr(b.cgst, 2) + '</td></tr><tr><td>SGST ' + b.gstRate / 2 + '%</td><td class="r">' + inr(b.sgst, 2) + '</td></tr>';
   }
-  if (b.roundOff) h += '<tr><td>Round off</td><td class="r">' + b.roundOff.toFixed(2) + '</td></tr>';
+  if (0 && b.roundOff) h += '<tr><td>Round off</td><td class="r">' + b.roundOff.toFixed(2) + '</td></tr>';
   if (billMixed(b)) { var sp2 = billSplit(b); h += '<tr><td>Sold</td><td class="r">' + inr(sp2.sold) + '</td></tr><tr><td>Bought</td><td class="r">' + inr(sp2.bought) + '</td></tr>'; }
   h += diffRowsHtml(b, function (k, v) { return '<tr><td>' + k + '</td><td class="r">' + v + '</td></tr>'; });
   h += '<tr class="big"><td>' + (billMixed(b) ? (b.type === 'sell' ? 'TOTAL (party pays)' : 'TOTAL (we pay)') : 'TOTAL') + '</td><td class="r">₹' + inr(b.total) + '</td></tr>';
@@ -824,7 +831,7 @@ function billText(b, W) {
     if (b.gstInter) L.push(lr('IGST ' + b.gstRate + '%', inr(b.igst, 2), W));
     else { L.push(lr('CGST ' + b.gstRate / 2 + '%', inr(b.cgst, 2), W)); L.push(lr('SGST ' + b.gstRate / 2 + '%', inr(b.sgst, 2), W)); }
   }
-  if (b.roundOff) L.push(lr('Round off', b.roundOff.toFixed(2), W));
+  if (0 && b.roundOff) L.push(lr('Round off', b.roundOff.toFixed(2), W));
   if (billMixed(b)) { var sp3 = billSplit(b); L.push(lr('Sold', inr(sp3.sold), W)); L.push(lr('Bought', inr(sp3.bought), W)); }
   (function () { var d = billDiff(b); if (d.inn) L.push(lr('Diff. In', diffSign(b, 1).replace('\u2212', '-') + inr(d.inn), W)); if (d.out) L.push(lr('Diff. Out', diffSign(b, -1).replace('\u2212', '-') + inr(d.out), W)); })();
   L.push({ t: lr(billMixed(b) ? (b.type === 'sell' ? 'TOTAL(party pays)' : 'TOTAL (we pay)') : 'TOTAL', 'Rs.' + inr(b.total), W), b: 1 });
@@ -1064,7 +1071,7 @@ function saveEntry() {
     var it = ITEMS[E.item];
     e.weight = num(E.weight); e.touch = it.touch ? num(E.touch) : 100;
     if (it.touch && !e.touch) { toast('Enter touch'); return; }
-    e.qty = r3(e.weight * e.touch / 100);
+    e.weight = rMetal(e.weight); e.qty = rMetal(e.weight * e.touch / 100);
   }
   if (!(e.qty > 0)) { toast('Enter amount / weight'); return; }
   if (E.id) D.entries = D.entries.map(function (x) { return x.id === e.id ? e : x; }); else D.entries.push(e);
@@ -1309,8 +1316,8 @@ function hzDay0() { return hzDate || today(); }
 function hzFrom() { return D.settings.hisabFrom || ''; }
 function hzList() { return (D.hisab || []).filter(function (e) { return e && HZ_K[e.k] && (e.s === 'in' || e.s === 'out') && /^\d{4}-\d{2}-\d{2}$/.test(e.date); }); }
 /* v7.3: every Hisab line rounded to tens by its last digit (decimals dropped): 1-5 goes down, 6-9 goes up (44 -> 40, 48 -> 50, 22575.75 -> 22570, 6481.152 -> 6480), per Harsh */
-function hzRound(n) { var i = Math.floor(r3(n)), d = i % 10; return d >= 6 ? i - d + 10 : i - d; }
-function hzFmt(k, n) { n = r3(n); if (k !== 'cash') return String(n); return (n < 0 ? '-' : '') + '₹' + inr(Math.abs(n), Math.abs(n) % 1 ? 2 : 0); }
+function hzRound(n) { return r3(n); }   // v7.4: lines keep exact value; display rounds (hzFmt)
+function hzFmt(k, n) { n = r3(n); if (k !== 'cash') return rMetal(n).toFixed(3).replace(/\.000$/, ''); return (n < 0 ? '-' : '') + '₹' + inr(Math.abs(n)); }
 function hzTime(ms) { var d = new Date(ms || 0); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 var HZ_G = { kg: 1000, g: 1, mg: 0.001 };   // grams in one unit
 function hzMetal(k) { return k === 'gold' || k === 'kaccha' ? 'gold' : 'silver'; }
@@ -1328,7 +1335,7 @@ function hzRows() {
     (b.lines || []).forEach(function (l) {
       var k = HZ_MAP[l.item]; if (!k) return;
       // v6.8: Gold Kaccha column shows FINE (weight x touch), not gross weight, per Harsh
-      var lq = k === 'kaccha' ? num(l.weight) * (num(l.touch) || 100) / 100 : num(l.weight);
+      var lq = rMetal(k === 'kaccha' ? num(l.weight) * (num(l.touch) || 100) / 100 : num(l.weight));
       add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: hzConv(k, lq), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
     });
     if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
