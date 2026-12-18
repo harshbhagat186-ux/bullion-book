@@ -1308,6 +1308,8 @@ var hzDate = null, hzEdit = null;
 function hzDay0() { return hzDate || today(); }
 function hzFrom() { return D.settings.hisabFrom || ''; }
 function hzList() { return (D.hisab || []).filter(function (e) { return e && HZ_K[e.k] && (e.s === 'in' || e.s === 'out') && /^\d{4}-\d{2}-\d{2}$/.test(e.date); }); }
+/* v7.2: every Hisab line in whole numbers, by the first decimal: .1-.5 goes down, .6-.9 goes up (22575.75 -> 22576, 6481.152 -> 6481), per Harsh */
+function hzRound(n) { var f = Math.floor(n), d = Math.floor(r3(n - f) * 10); return d >= 6 ? f + 1 : f; }
 function hzFmt(k, n) { n = r3(n); if (k !== 'cash') return String(n); return (n < 0 ? '-' : '') + '₹' + inr(Math.abs(n), Math.abs(n) % 1 ? 2 : 0); }
 function hzTime(ms) { var d = new Date(ms || 0); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 var HZ_G = { kg: 1000, g: 1, mg: 0.001 };   // grams in one unit
@@ -1319,7 +1321,7 @@ function hzConv(k, q) { if (k === 'cash') return q; var m = hzMetal(k); return r
 function hzRows() {
   var from = hzFrom(), rows = [];
   var rs = num(D.settings.hisabResetAt);
-  function add(r) { if (rs && (r.c || 0) < rs) return; if (r.q > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!from || r.date >= from)) rows.push(r); }
+  function add(r) { r.q = hzRound(r.q); if (rs && (r.c || 0) < rs) return; if (r.q > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!from || r.date >= from)) rows.push(r); }
   hzList().forEach(function (e) { add({ date: e.date, k: e.k, s: e.s, q: num(e.q), n: e.n || '', src: 'm', c: e.ts || 0, id: e.id, t: hzTime(e.ts), ts: e.ts || 0 }); });
   D.bills.forEach(function (b) {
     var who = (b.partyName || 'Cash') + (b.no ? ' · ' + b.no : '');
@@ -1327,8 +1329,7 @@ function hzRows() {
       var k = HZ_MAP[l.item]; if (!k) return;
       // v6.8: Gold Kaccha column shows FINE (weight x touch), not gross weight, per Harsh
       var lq = k === 'kaccha' ? num(l.weight) * (num(l.touch) || 100) / 100 : num(l.weight);
-      // v7.1: Kaccha fine in whole numbers, decimals dropped (22575.75 -> 22575), per Harsh
-      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: k === 'kaccha' ? Math.floor(hzConv(k, lq)) : hzConv(k, lq), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
+      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: hzConv(k, lq), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
     });
     if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
   });
@@ -1336,7 +1337,7 @@ function hzRows() {
     if (!/^(recv|pay|cashin|cashout|stockin|stockout)$/.test(e.kind)) return;
     var k = e.item === 'cash' ? 'cash' : HZ_MAP[e.item]; if (!k) return;
     var dirIn = e.kind === 'recv' || e.kind === 'cashin' || e.kind === 'stockin';
-    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : k === 'kaccha' ? Math.floor(hzConv(k, num(e.qty) || num(e.weight))) : hzConv(k, num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', c: Date.parse(e.createdAt) || 0, id: e.id, t: e.time || '', ts: 0 });
+    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : hzConv(k, k === 'kaccha' ? (num(e.qty) || num(e.weight)) : (num(e.weight) || num(e.qty))), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', c: Date.parse(e.createdAt) || 0, id: e.id, t: e.time || '', ts: 0 });
   });
   return rows;
 }
