@@ -1327,7 +1327,8 @@ function hzRows() {
       var k = HZ_MAP[l.item]; if (!k) return;
       // v6.8: Gold Kaccha column shows FINE (weight x touch), not gross weight, per Harsh
       var lq = k === 'kaccha' ? num(l.weight) * (num(l.touch) || 100) / 100 : num(l.weight);
-      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: hzConv(k, lq), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
+      // v7.1: Kaccha fine in whole numbers, decimals dropped (22575.75 -> 22575), per Harsh
+      add({ date: b.date, k: k, s: lineDir(b, l) === 'buy' ? 'in' : 'out', q: k === 'kaccha' ? Math.floor(hzConv(k, lq)) : hzConv(k, lq), n: who + (HZ_TAG[l.item] ? ' · ' + ITEMS[l.item].short : ''), src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
     });
     if (num(b.paid)) add({ date: b.date, k: 'cash', s: b.type === 'sell' ? 'in' : 'out', q: num(b.paid), n: who, src: 'b', c: Date.parse(b.createdAt) || 0, id: b.id, t: b.time || '', ts: 0 });
   });
@@ -1335,7 +1336,7 @@ function hzRows() {
     if (!/^(recv|pay|cashin|cashout|stockin|stockout)$/.test(e.kind)) return;
     var k = e.item === 'cash' ? 'cash' : HZ_MAP[e.item]; if (!k) return;
     var dirIn = e.kind === 'recv' || e.kind === 'cashin' || e.kind === 'stockin';
-    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : hzConv(k, k === 'kaccha' ? (num(e.qty) || num(e.weight)) : (num(e.weight) || num(e.qty))), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', c: Date.parse(e.createdAt) || 0, id: e.id, t: e.time || '', ts: 0 });
+    add({ date: e.date, k: k, s: dirIn ? 'in' : 'out', q: e.item === 'cash' ? num(e.qty) : k === 'kaccha' ? Math.floor(hzConv(k, num(e.qty) || num(e.weight))) : hzConv(k, num(e.weight) || num(e.qty)), n: KIND[e.kind].short + (e.partyName ? ' · ' + e.partyName : '') + (HZ_TAG[e.item] ? ' · ' + ITEMS[e.item].short : '') + (e.note ? ' · ' + e.note : ''), src: 'e', c: Date.parse(e.createdAt) || 0, id: e.id, t: e.time || '', ts: 0 });
   });
   return rows;
 }
