@@ -1308,8 +1308,8 @@ var hzDate = null, hzEdit = null;
 function hzDay0() { return hzDate || today(); }
 function hzFrom() { return D.settings.hisabFrom || ''; }
 function hzList() { return (D.hisab || []).filter(function (e) { return e && HZ_K[e.k] && (e.s === 'in' || e.s === 'out') && /^\d{4}-\d{2}-\d{2}$/.test(e.date); }); }
-/* v7.2: every Hisab line in whole numbers, by the first decimal: .1-.5 goes down, .6-.9 goes up (22575.75 -> 22576, 6481.152 -> 6481), per Harsh */
-function hzRound(n) { var f = Math.floor(n), d = Math.floor(r3(n - f) * 10); return d >= 6 ? f + 1 : f; }
+/* v7.3: every Hisab line rounded to tens by its last digit (decimals dropped): 1-5 goes down, 6-9 goes up (44 -> 40, 48 -> 50, 22575.75 -> 22570, 6481.152 -> 6480), per Harsh */
+function hzRound(n) { var i = Math.floor(r3(n)), d = i % 10; return d >= 6 ? i - d + 10 : i - d; }
 function hzFmt(k, n) { n = r3(n); if (k !== 'cash') return String(n); return (n < 0 ? '-' : '') + '₹' + inr(Math.abs(n), Math.abs(n) % 1 ? 2 : 0); }
 function hzTime(ms) { var d = new Date(ms || 0); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 var HZ_G = { kg: 1000, g: 1, mg: 0.001 };   // grams in one unit
